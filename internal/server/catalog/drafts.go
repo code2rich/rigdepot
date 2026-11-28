@@ -663,7 +663,7 @@ func (s *Service) upload(ctx context.Context, a access.Actor, code, kindID strin
 	if err != nil {
 		return DraftResult{}, err
 	}
-	es = stripRoot(es)
+	es = stripRoot(dropMacOSMetadata(es))
 	var contents [][]byte
 	for _, e := range es {
 		contents = append(contents, e.data)

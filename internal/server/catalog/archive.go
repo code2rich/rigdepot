@@ -13,6 +13,7 @@ import (
 	"io"
 	"io/fs"
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/code2rich/rigdepot/internal/bundle"
@@ -192,6 +193,40 @@ func entryName(name string) (string, error) {
 		return "", unsafe(name, string(bundle.RuleNotRelative), "not a relative path inside the archive")
 	}
 	return n, nil
+}
+
+// The first bytes of the metadata files macOS adds to archives.
+var (
+	appleDoubleMagic = []byte{0x00, 0x05, 0x16, 0x07} // "._<name>": extended attributes and resource forks
+	dsStoreMagic     = []byte("\x00\x00\x00\x01Bud1") // ".DS_Store": Finder's view settings
+)
+
+// macOSFinderDir is where Finder's "Compress" puts the AppleDouble files, beside the folder.
+const macOSFinderDir = "__MACOSX"
+
+// dropMacOSMetadata leaves out what macOS adds when it makes an archive, which is not part of
+// the resource: the AppleDouble file "._<name>" that tar writes for nearly every file (they all
+// carry extended attributes such as com.apple.provenance), Finder's __MACOSX directory and
+// .DS_Store. Kept, they would refuse the upload with a path rule ("._." ends with a dot) or land
+// in the resource. A member is left out only when its content is that metadata, so that a
+// resource's own file of such a name is still read, and checked, like any other.
+func dropMacOSMetadata(es []entry) []entry {
+	return slices.DeleteFunc(slices.Clone(es), func(e entry) bool {
+		if first, _, _ := strings.Cut(e.name, "/"); first == macOSFinderDir {
+			return true
+		}
+		if e.typ != tar.TypeReg {
+			return false
+		}
+		base := path.Base(e.name)
+		switch {
+		case strings.HasPrefix(base, "._"):
+			return bytes.HasPrefix(e.data, appleDoubleMagic)
+		case base == ".DS_Store":
+			return bytes.HasPrefix(e.data, dsStoreMagic)
+		}
+		return false
+	})
 }
 
 // stripRoot removes a single directory that holds everything, as archiving a folder produces

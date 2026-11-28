@@ -5231,7 +5231,9 @@ type ClientInterface interface {
 	// The fallback for directory-shaped kinds (skill, agent, workflow) when
 	// they do not come from a repository: an archive of the resource's
 	// directory, at most `limits.max_bundle_bytes` (refused before it is
-	// read: `413`). Unpacking applies the same path-safety rules as an
+	// read: `413`). What macOS adds to an archive is left out first:
+	// AppleDouble `._*` files, `__MACOSX/` and `.DS_Store`, recognised by
+	// their content. Unpacking applies the same path-safety rules as an
 	// import (`400 bundle.unsafe_path`), then the same checks. `kind` is
 	// needed when the upload creates the resource. When the resource
 	// already has a draft, `If-Match` with its ETag is required; supplying
@@ -7746,7 +7748,9 @@ func (c *Client) PutDraft(ctx context.Context, code ResourceCode, params *PutDra
 // The fallback for directory-shaped kinds (skill, agent, workflow) when
 // they do not come from a repository: an archive of the resource's
 // directory, at most `limits.max_bundle_bytes` (refused before it is
-// read: `413`). Unpacking applies the same path-safety rules as an
+// read: `413`). What macOS adds to an archive is left out first:
+// AppleDouble `._*` files, `__MACOSX/` and `.DS_Store`, recognised by
+// their content. Unpacking applies the same path-safety rules as an
 // import (`400 bundle.unsafe_path`), then the same checks. `kind` is
 // needed when the upload creates the resource. When the resource
 // already has a draft, `If-Match` with its ETag is required; supplying
@@ -15029,7 +15033,9 @@ type ClientWithResponsesInterface interface {
 	// The fallback for directory-shaped kinds (skill, agent, workflow) when
 	// they do not come from a repository: an archive of the resource's
 	// directory, at most `limits.max_bundle_bytes` (refused before it is
-	// read: `413`). Unpacking applies the same path-safety rules as an
+	// read: `413`). What macOS adds to an archive is left out first:
+	// AppleDouble `._*` files, `__MACOSX/` and `.DS_Store`, recognised by
+	// their content. Unpacking applies the same path-safety rules as an
 	// import (`400 bundle.unsafe_path`), then the same checks. `kind` is
 	// needed when the upload creates the resource. When the resource
 	// already has a draft, `If-Match` with its ETag is required; supplying
@@ -23126,7 +23132,9 @@ func (c *ClientWithResponses) PutDraftWithResponse(ctx context.Context, code Res
 // The fallback for directory-shaped kinds (skill, agent, workflow) when
 // they do not come from a repository: an archive of the resource's
 // directory, at most `limits.max_bundle_bytes` (refused before it is
-// read: `413`). Unpacking applies the same path-safety rules as an
+// read: `413`). What macOS adds to an archive is left out first:
+// AppleDouble `._*` files, `__MACOSX/` and `.DS_Store`, recognised by
+// their content. Unpacking applies the same path-safety rules as an
 // import (`400 bundle.unsafe_path`), then the same checks. `kind` is
 // needed when the upload creates the resource. When the resource
 // already has a draft, `If-Match` with its ETag is required; supplying

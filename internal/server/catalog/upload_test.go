@@ -10,6 +10,7 @@ import (
 	"compress/gzip"
 	"context"
 	"errors"
+	"path"
 	"slices"
 	"strings"
 	"testing"
@@ -142,6 +143,46 @@ func TestUploadAndImportAgree(t *testing.T) {
 	}
 	if got.Draft.Digest != want.Digest || !slices.Equal(ids(got.Draft.Checks.Findings), ids(want.Checks.Findings)) || len(want.Checks.Findings) == 0 {
 		t.Errorf("upload %s %v, import %s %v", got.Draft.Digest, ids(got.Draft.Checks.Findings), want.Digest, ids(want.Checks.Findings))
+	}
+}
+
+// What macOS adds to an archive is left out: "tar czf" there writes an AppleDouble "._<name>"
+// for nearly every member (and "./._." for the folder itself, which a path rule would refuse),
+// Finder's "Compress" adds __MACOSX/ beside the folder and .DS_Store inside it. A resource's own
+// file that only has such a name is kept.
+func TestUploadLeavesOutMacOSMetadata(t *testing.T) {
+	appleDouble := "\x00\x05\x16\x07\x00\x02\x00\x00Mac OS X        "
+	dsStore := "\x00\x00\x00\x01Bud1\x00\x00\x10\x00"
+	own := member{name: "._notes.md", data: "notes kept on purpose\n"}
+	macTar := []member{{name: "./._.", data: appleDouble}}
+	for _, m := range skillMembers("./") {
+		dir, file := path.Split(m.name)
+		macTar = append(macTar, member{name: dir + "._" + file, data: appleDouble}, m)
+	}
+	macTar = append(macTar, member{name: "./" + own.name, data: own.data})
+	finderZip := append(skillMembers("unit-testing/"),
+		member{name: "unit-testing/.DS_Store", data: dsStore},
+		member{name: "__MACOSX/unit-testing/._SKILL.md", data: appleDouble},
+		member{name: "unit-testing/" + own.name, data: own.data})
+	want := []string{"._notes.md", "SKILL.md", "meta.yaml", "references/checklist.md"}
+	for name, data := range map[string][]byte{
+		"tar.gz made by macOS tar": gzipOf(tarOf(t, macTar)),
+		"zip made by Finder":       zipOf(t, finderZip),
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newSQLite(t)
+			res, err := f.svc.Upload(context.Background(), f.as("admin"), "unit-testing", "skill", data, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var paths []string
+			for _, x := range res.Draft.Files {
+				paths = append(paths, x.Path)
+			}
+			if !slices.Equal(paths, want) {
+				t.Errorf("files %v, want %v", paths, want)
+			}
+		})
 	}
 }
 
