@@ -78,18 +78,38 @@ type spec struct {
 	onDemand            bool
 	tools               []tool
 	secrets             []string
+	// env and database are the codes of the environment the server reaches and of the
+	// database it is the channel to; empty when it is bound to none.
+	environment, database string
 }
 
 type tool struct {
-	Name    string `yaml:"name"`
-	Summary string `yaml:"summary"`
-	Writes  bool   `yaml:"writes"`
+	Name      string `yaml:"name"`
+	Summary   string `yaml:"summary"`
+	Writes    bool   `yaml:"writes"`
+	Statement string `yaml:"statement"`
 }
 
 // Secrets implements kind.SecretUser: the secrets server.env and server.headers refer to.
 func (s spec) Secrets() []string { return slices.Clone(s.secrets) }
 
-var _ kind.SecretUser = spec{}
+// Refs implements kind.Referrer: the environment and the database the server is bound to, so
+// that a server bound to one the repository does not have, or cannot use, fails.
+func (s spec) Refs() []string {
+	var out []string
+	for _, c := range []string{s.environment, s.database} {
+		if c != "" {
+			out = append(out, c)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+var (
+	_ kind.SecretUser = spec{}
+	_ kind.Referrer   = spec{}
+)
 
 // Connection implements kind.Connector: how the command line reaches the server (rgd mcp run,
 // serve and call), with the secrets still references.
@@ -102,9 +122,12 @@ func (s spec) Connection() kind.Connection {
 		URL:       s.url,
 		Headers:   maps.Clone(s.headers),
 		OnDemand:  s.onDemand,
+		// Tier stays empty: the environment is another resource, and the core fills it in.
+		Environment: s.environment,
+		Database:    s.database,
 	}
 	for _, t := range s.tools {
-		c.Tools = append(c.Tools, kind.ConnectionTool{Name: t.Name, Summary: t.Summary, Writes: t.Writes})
+		c.Tools = append(c.Tools, kind.ConnectionTool{Name: t.Name, Summary: t.Summary, Writes: t.Writes, Statement: t.Statement})
 	}
 	return c
 }
@@ -126,6 +149,8 @@ type file struct {
 		URL     string            `yaml:"url"`
 		Headers map[string]string `yaml:"headers"`
 	} `yaml:"server"`
+	Env      string `yaml:"env"`
+	Database string `yaml:"database"`
 	Delivery string `yaml:"delivery"`
 	Tools    []tool `yaml:"tools"`
 }
@@ -163,18 +188,32 @@ func (mcpKind) Parse(ref resource.Ref, files fs.FS) (kind.Spec, error) {
 		return nil, fmt.Errorf("%s: %w", name, err)
 	}
 	s := spec{
-		ref:       ref,
-		name:      f.Meta.Name,
-		summary:   f.Meta.Summary,
-		when:      f.Meta.When,
-		transport: f.Server.Type,
-		command:   f.Server.Command,
-		args:      f.Server.Args,
-		url:       f.Server.URL,
-		tools:     f.Tools,
+		ref:         ref,
+		name:        f.Meta.Name,
+		summary:     f.Meta.Summary,
+		when:        f.Meta.When,
+		transport:   f.Server.Type,
+		command:     f.Server.Command,
+		args:        f.Server.Args,
+		url:         f.Server.URL,
+		tools:       f.Tools,
+		environment: f.Env,
+		database:    f.Database,
 	}
 	if s.name == "" {
 		problems = append(problems, "meta.name: is missing")
+	}
+	// The codes are checked here as well as by the schema, because a Parse is not always
+	// preceded by it. Whether they name an environment and a database of the repository, and
+	// whether that database belongs to that environment, the core checks with the rest of the
+	// repository at hand.
+	for _, b := range []struct{ field, code string }{{"env", f.Env}, {"database", f.Database}} {
+		if b.code != "" && !resource.ValidCode(b.code) {
+			problems = append(problems, fmt.Sprintf("%s: %q is not the code of a resource", b.field, b.code))
+		}
+	}
+	if f.Database != "" && f.Env == "" {
+		problems = append(problems, "env: a server that is the channel to a database has to name the database's environment as well")
 	}
 	switch f.Delivery {
 	case "", Native:
@@ -240,6 +279,9 @@ func (mcpKind) Parse(ref resource.Ref, files fs.FS) (kind.Spec, error) {
 			problems = append(problems, fmt.Sprintf("tools.%d.name: is missing", i))
 		case slices.Contains(seen, t.Name):
 			problems = append(problems, fmt.Sprintf("tools.%d.name: the tool %q is listed twice", i, t.Name))
+		}
+		if t.Statement != "" && strings.TrimSpace(t.Statement) == "" {
+			problems = append(problems, fmt.Sprintf("tools.%d.statement: is blank; it names the argument that carries the statement", i))
 		}
 		seen = append(seen, t.Name)
 	}

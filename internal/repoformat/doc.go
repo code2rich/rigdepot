@@ -29,7 +29,10 @@
 //  4. Codes are unique across kinds; every resource sharing one fails.
 //  5. A resource that refers to other resources by code (kind.Referrer: the steps of a
 //     workflow, what an agent binds) fails when one of them is not in the repository or failed
-//     itself. Options.Alone leaves this out, for reading a resource without its repository.
+//     itself. An MCP server bound to an environment and a database (kind.Connector) also fails
+//     when its env is not an environment, its database not a database, or that database
+//     belongs to another environment. Options.Alone leaves this out, for reading a resource
+//     without its repository.
 //
 // Unknown fields are reported as notices and block nothing; a field whose name starts with "x-"
 // is the author's own and is not reported. A failed resource is unknown, not deleted: code that

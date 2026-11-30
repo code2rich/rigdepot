@@ -1,0 +1,6 @@
+meta:
+  name: 商城测试日志
+env: 商城测试
+server:
+  type: stdio
+  command: npx

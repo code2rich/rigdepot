@@ -1,0 +1,24 @@
+meta:
+  name: 商城测试库（查询）
+  summary: 让 AI 查商城测试库，只读
+  scope: shop
+  policy: optional
+
+env: shop-test                   # 属于哪个环境，单一入口按它的级别管
+database: shop-test-mysql        # 是哪个库的通道
+
+server:
+  type: stdio
+  command: npx
+  args: ["-y", "@example/mysql-mcp@2.1.0", "--read-only"]
+  env:
+    MYSQL_HOST: mysql.shop-test.example.com
+    MYSQL_DATABASE: shop
+    MYSQL_USER: ai_ro
+    MYSQL_PASSWORD: "${secret:SHOP_TEST_DB_RO}"
+
+delivery: native
+tools:
+  - { name: query,       summary: 执行一条查询, statement: sql }
+  - { name: list_tables, summary: 列出表 }
+  - { name: execute,     summary: 执行写语句, writes: true }

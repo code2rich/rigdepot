@@ -277,3 +277,97 @@ func TestLongDescriptionsAreCut(t *testing.T) {
 		t.Errorf("description has %d characters, want %d ending in an ellipsis", n, maxDescription)
 	}
 }
+
+// A server bound to an environment and a database hands both over through its connection and
+// refers to both, so that the core checks they are in the repository and that the database
+// belongs to the environment; each tool says which argument carries its statement. The tier
+// stays empty: the kind cannot know it.
+func TestBindingReachesTheConnection(t *testing.T) {
+	db := parse(t, "shop-db")
+	conn := db.Connection()
+	if conn.Environment != "shop-test" || conn.Database != "shop-test-mysql" || conn.Tier != "" {
+		t.Errorf("environment %q, database %q, tier %q; want shop-test, shop-test-mysql and no tier", conn.Environment, conn.Database, conn.Tier)
+	}
+	wantTools := []kind.ConnectionTool{
+		{Name: "query", Summary: "执行一条查询", Statement: "sql"},
+		{Name: "list_tables", Summary: "列出表"},
+		{Name: "execute", Summary: "执行写语句", Writes: true},
+	}
+	if !reflect.DeepEqual(conn.Tools, wantTools) {
+		t.Errorf("tools:\n got %+v\nwant %+v", conn.Tools, wantTools)
+	}
+	if !slices.Equal(db.Refs(), []string{"shop-test", "shop-test-mysql"}) {
+		t.Errorf("refers to %v, want the environment and the database", db.Refs())
+	}
+
+	bound := func(doc string) spec {
+		t.Helper()
+		s, err := New().Parse(resource.Ref{Kind: resource.KindMCP, Code: "probe"}, fstest.MapFS{"probe.yaml": {Data: []byte("meta: {name: x}\nserver: {type: stdio, command: x}\n" + doc)}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s.(spec)
+	}
+	logs := bound("env: shop-test\n")
+	if c := logs.Connection(); c.Environment != "shop-test" || c.Database != "" || !slices.Equal(logs.Refs(), []string{"shop-test"}) {
+		t.Errorf("bound to an environment only: environment %q, database %q, refers to %v", c.Environment, c.Database, logs.Refs())
+	}
+}
+
+// The new fields are optional and change nothing for a server that does not use them: no
+// binding, no references, no statement, and the same artifacts as before.
+func TestServersWithoutABindingAreUnchanged(t *testing.T) {
+	entries, err := os.ReadDir("testdata/valid")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		code := strings.TrimSuffix(e.Name(), ".yaml")
+		if code == "shop-db" {
+			continue
+		}
+		s := parse(t, code)
+		c := s.Connection()
+		if c.Environment != "" || c.Database != "" || c.Tier != "" || s.Refs() != nil {
+			t.Errorf("%s: environment %q, database %q, tier %q, refers to %v; want none", code, c.Environment, c.Database, c.Tier, s.Refs())
+		}
+		for _, tl := range c.Tools {
+			if tl.Statement != "" {
+				t.Errorf("%s: tool %s has the statement %q", code, tl.Name, tl.Statement)
+			}
+		}
+	}
+	// gitlab is the stdio server of TestSecretReferencesBecomeStructure, parsed the same with
+	// and without an environment: the binding is not part of what the tool is given.
+	gitlab, err := os.ReadFile("testdata/valid/gitlab.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	all := adapter.Capabilities{Skills: true, MCP: adapter.MCPCaps{Stdio: true, HTTP: true, EnvRef: true}}
+	plain := deliver(t, parse(t, "gitlab"), all)
+	withEnv, err := New().Parse(resource.Ref{Kind: resource.KindMCP, Code: "gitlab"}, fstest.MapFS{"gitlab.yaml": {Data: append(slices.Clone(gitlab), "\nenv: shop-dev\n"...)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := deliver(t, withEnv, all); !reflect.DeepEqual(got, plain) {
+		t.Errorf("bound to an environment, gitlab is delivered as\n%#v\nwant\n%#v", got, plain)
+	}
+}
+
+// Parse checks the binding itself as well, for a Parse that no schema ran before.
+func TestParseRefusesAMalformedBinding(t *testing.T) {
+	cases := []struct{ name, doc, field string }{
+		{"a database without its environment", "database: shop-test-mysql\n", "env"},
+		{"an environment that is not a code", "env: Shop Test\n", "env"},
+		{"a database that is not a code", "env: shop-test\ndatabase: shop_test\n", "database"},
+		{"a blank statement", "tools: [{name: query, statement: \" \"}]\n", "tools.0.statement"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			_, err := New().Parse(resource.Ref{Kind: resource.KindMCP, Code: "probe"}, fstest.MapFS{"probe.yaml": {Data: []byte("meta: {name: x}\nserver: {type: stdio, command: x}\n" + c.doc)}})
+			if err == nil || !strings.Contains(err.Error(), c.field+":") {
+				t.Errorf("Parse: %v; want a refusal naming %s", err, c.field)
+			}
+		})
+	}
+}

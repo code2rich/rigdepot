@@ -418,8 +418,10 @@ func readIssues(p string, single bool, err error) []Issue {
 func (r *reader) checkRefs() {
 	for {
 		ok := map[string]bool{}
+		byCode := map[string]Resource{}
 		for _, res := range r.repo.Resources {
 			ok[res.Ref.Code] = true
+			byCode[res.Ref.Code] = res
 		}
 		failed := map[string]string{}
 		for _, f := range r.repo.Failed {
@@ -448,6 +450,9 @@ func (r *reader) checkRefs() {
 						Message: fmt.Sprintf("refers to %q, which is not a resource of this repository", code)})
 				}
 			}
+			if len(issues) == 0 {
+				issues = bindingIssues(res, byCode)
+			}
 			if len(issues) > 0 {
 				newly = append(newly, Failure{Path: res.Path, Ref: res.Ref, Issues: issues})
 				continue
@@ -460,6 +465,46 @@ func (r *reader) checkRefs() {
 		}
 		r.repo.Failed = append(r.repo.Failed, newly...)
 	}
+}
+
+// bindingIssues checks what an MCP server is bound to (kind.Connector), once every code it
+// refers to is known to be a resource that can be used: its environment is an environment, its
+// database a database, and that database belongs to that environment. A server bound otherwise
+// would be guarded by the tier of an environment its database is not in.
+func bindingIssues(res Resource, byCode map[string]Resource) []Issue {
+	c, is := res.Spec.(kind.Connector)
+	if !is {
+		return nil
+	}
+	conn := c.Connection()
+	var issues []Issue
+	bad := func(format string, args ...any) {
+		issues = append(issues, Issue{File: res.Path, Code: CodeUndefinedRef, Message: fmt.Sprintf(format, args...)})
+	}
+	if conn.Environment != "" {
+		if env, ok := byCode[conn.Environment]; ok && env.Ref.Kind != resource.KindEnv {
+			bad("env: %q is not an environment but of kind %s", conn.Environment, env.Ref.Kind)
+		}
+	}
+	if conn.Database == "" {
+		return issues
+	}
+	db, ok := byCode[conn.Database]
+	if !ok {
+		return issues
+	}
+	if db.Ref.Kind != resource.KindDatabase {
+		bad("database: %q is not a database but of kind %s", conn.Database, db.Ref.Kind)
+		return issues
+	}
+	m, is := db.Spec.(kind.Mapper)
+	if !is {
+		return issues
+	}
+	if e := m.MapEntry(); e.Database != nil && e.Database.Env != conn.Environment {
+		bad("database: %q belongs to the environment %q, not to %q, the server's env", conn.Database, e.Database.Env, conn.Environment)
+	}
+	return issues
 }
 
 // dedupe fails every resource whose code another resource also has: the code is unique across

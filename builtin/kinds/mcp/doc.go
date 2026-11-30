@@ -15,6 +15,21 @@
 // environment variable). The secrets a server refers to are reported through kind.SecretUser,
 // so that the core checks they are defined in rigdepot.yaml.
 //
+// # Environment and database
+//
+// A server that reaches an environment says so with env, the code of its envs/<code>.yaml; a
+// server that is the channel to a database names it with database, the code of its
+// databases/<code>.yaml, and then has to name the database's environment in env as well. Each
+// tool can name with statement the argument that carries the statement it runs, such as the SQL
+// of a query tool. All three are optional; a server without them is read exactly as before.
+//
+// The server hands them over through kind.Connector (Connection.Environment, Database and
+// ConnectionTool.Statement); the tier is left for the core to fill in from the environment. It
+// refers to the environment and the database through kind.Referrer, so the core fails a server
+// bound to one the repository does not have or cannot use, and, having the rest of the
+// repository at hand, one whose database belongs to another environment. The binding does not
+// change how the server is rendered: which of its tools the AI gets is up to the single entry.
+//
 // # Forms
 //
 // In order:
