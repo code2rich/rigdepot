@@ -1,0 +1,5 @@
+meta: {name: x}
+tier: test
+accounts:
+  - { name: 买家, user: buyer-01 }
+  - { name: 买家, user: buyer-02 }

@@ -1,0 +1,9 @@
+# Production can be described: the map tells the AI "this is production, never connect".
+meta:
+  name: 商城生产
+  scope: shop
+tier: prod
+urls:
+  - { name: 买家端, url: https://shop.example.com/ }
+rules:
+  - 禁止 AI 连接生产的任何服务器和数据库

@@ -1,0 +1,12 @@
+# A literal password reads: it is the check envcreds that refuses it, and it never reaches the map
+# entry. Nor does the password of an address.
+meta:
+  name: 本人的开发环境
+  scope: me
+tier: dev
+urls:
+  - { name: 本地后台, url: "http://admin:hunter2@localhost:8080/admin" }
+accounts:
+  - name: 本地管理员
+    user: admin
+    password: not-a-reference

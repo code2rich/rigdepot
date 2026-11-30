@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=https://rigdepot.code2rich.com/schema/repo/v1/rigdepot.schema.json
+schema: 1
+name: 示例科技的 AI 资源
+locale: zh-CN
+products:
+  - { code: shop, name: 商城 }
+secrets:
+  SHOP_TEST_OPS_PASSWORD:
+    label: 商城测试环境运营管理员的口令
+    howto: 找商城测试环境的维护人
+  SHOP_TEST_BUYER_PASSWORD:
+    label: 商城测试环境普通买家的口令
+    howto: 找商城测试环境的维护人

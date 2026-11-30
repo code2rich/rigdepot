@@ -1,0 +1,4 @@
+meta: {name: x}
+tier: test
+depends:
+  - { note: 什么都没写 }

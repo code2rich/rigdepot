@@ -1,0 +1,7 @@
+meta:
+  name: 支付预发
+  summary: 和生产同配置
+tier: staging
+depends:
+  - { env: shop-test, note: 预发下单走商城测试的买家账号 }
+  - { env: pay-test }

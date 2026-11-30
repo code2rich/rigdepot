@@ -1,0 +1,4 @@
+meta: {name: x}
+tier: test
+depends:
+  - { env: pay-test, name: 支付测试 }
