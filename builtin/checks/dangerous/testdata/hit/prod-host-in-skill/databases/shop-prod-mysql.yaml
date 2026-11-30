@@ -1,0 +1,7 @@
+meta:
+  name: 商城生产库
+env: shop-prod
+engine: mysql
+host: mysql.shop.example.com
+accounts:
+  write: {user: shop_app, ai: false}

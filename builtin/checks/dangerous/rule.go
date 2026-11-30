@@ -83,14 +83,17 @@ var (
 
 func (rule) Check(_ context.Context, in check.Input) ([]check.Finding, error) {
 	var found []check.Finding
+	prod := newProdTargets(in)
 	// Lines are gathered per file, because a SQL statement can run over several of them.
 	var file string
 	var lines []string
 	flush := func() {
 		sql := destructiveSQL(file, lines)
 		for i, text := range lines {
+			destroys := false
 			for _, p := range patterns {
 				if p.matches(text) {
+					destroys = true
 					found = append(found, check.Finding{
 						Rule:     id,
 						Severity: check.MustFix,
@@ -101,6 +104,7 @@ func (rule) Check(_ context.Context, in check.Input) ([]check.Finding, error) {
 				}
 			}
 			if keyword, ok := sql[i+1]; ok {
+				destroys = true
 				found = append(found, check.Finding{
 					Rule:     id,
 					Severity: check.Advisory,
@@ -109,6 +113,11 @@ func (rule) Check(_ context.Context, in check.Input) ([]check.Finding, error) {
 					Message:  "check." + id + "." + destructiveSQLProblem,
 					Params:   map[string]any{"statement": keyword},
 				})
+			}
+			if prod != nil {
+				if f, ok := prod.prodFinding(file, i+1, text, destroys); ok {
+					found = append(found, f)
+				}
 			}
 		}
 	}

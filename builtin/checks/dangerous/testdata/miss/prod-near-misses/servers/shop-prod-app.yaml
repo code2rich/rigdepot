@@ -1,0 +1,6 @@
+meta:
+  name: 商城生产应用服务器
+env: shop-prod
+host: app01.shop.example.com
+access:
+  level: none

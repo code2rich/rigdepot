@@ -1,0 +1,8 @@
+meta:
+  name: 发版
+  summary: 发版之后重启订单服务
+steps:
+  - use: order-cleanup
+    checks:
+      - { text: 订单服务已重启, by: command, run: "kubectl --context shop-prod rollout restart deploy/order" }
+    then: continue
