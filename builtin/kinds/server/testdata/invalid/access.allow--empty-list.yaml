@@ -1,0 +1,5 @@
+# An empty list would allow nothing; level: none says that.
+meta: {name: 空白名单}
+env: shop-test
+host: app01.shop-test.example.com
+access: { level: read, allow: [] }

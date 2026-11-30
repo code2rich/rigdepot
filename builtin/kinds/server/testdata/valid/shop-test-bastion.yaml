@@ -1,0 +1,5 @@
+meta: {name: 商城测试跳板机}
+env: shop-test
+host: 10.20.0.5
+login: { method: ssh-cert, user: ops }
+access: { level: none }

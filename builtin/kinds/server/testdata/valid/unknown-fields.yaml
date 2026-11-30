@@ -1,0 +1,8 @@
+# Written for a newer version, with one team's own extensions: reported, not refused.
+meta: {name: Shop test app server}
+env: shop-test
+host: app01.shop-test.example.com
+cpu: 8
+x-rack: B12
+login: { method: ssh-key, user: deploy, agent_forwarding: false }
+access: { level: read, allow: [tail, grep], max_lines: 500 }

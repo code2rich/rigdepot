@@ -1,0 +1,13 @@
+meta:
+  name: 支付测试对账机
+  summary: 跑每天的对账程序
+env: pay-test
+host: recon01.pay-test.example.com
+os: windows
+login:
+  method: password
+  user: recon
+  password: "${secret:PAY_TEST_WIN_PASSWORD}"
+paths:
+  - { path: 'D:\recon\logs', note: 对账日志 }
+access: { level: exec }

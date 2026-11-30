@@ -188,7 +188,7 @@ Everything under `ext/` is public API, versioned v0 until 1.0 (breaking changes 
 | Package | What it extends | Built in | Registry |
 | --- | --- | --- | --- |
 | `ext/adapter` | An AI coding tool: detection, capabilities, where things go (a declarative profile plus code where needed) | `claudecode`, `codex`, `opencode` | `builtin/all/adapters.go` |
-| `ext/kind` | A resource kind: layout in a repository, schema, parsing, forms in order of preference; an environment, server or database has no forms and gives an entry of the environment map instead (`Mapper`) | `skill`, `mcp`, `workflow`, `agent`, `knowledge`, `database` | `builtin/all/kinds.go` |
+| `ext/kind` | A resource kind: layout in a repository, schema, parsing, forms in order of preference; an environment, server or database has no forms and gives an entry of the environment map instead (`Mapper`) | `skill`, `mcp`, `workflow`, `agent`, `knowledge`, `database`, `server` | `builtin/all/kinds.go` |
 | `ext/check` | A check rule: a pure function over one resource's files | 8 rules | `builtin/all/checks.go` |
 | `ext/identity` | A sign-in method for the server | `oidc`, `gitlab` | `builtin/all/server/identity.go` |
 | `ext/notify` | A notification channel | `email` | `builtin/all/server/notifiers.go` |

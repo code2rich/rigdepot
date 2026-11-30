@@ -1,0 +1,5 @@
+# The server is its own jump host.
+meta: {name: 绕回自己的服务器}
+env: shop-test
+host: app01.shop-test.example.com
+via: loop

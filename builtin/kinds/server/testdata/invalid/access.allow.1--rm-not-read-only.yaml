@@ -1,0 +1,5 @@
+# The read level's list can be narrowed, never widened.
+meta: {name: 放宽白名单}
+env: shop-test
+host: app01.shop-test.example.com
+access: { level: read, allow: [tail, rm] }

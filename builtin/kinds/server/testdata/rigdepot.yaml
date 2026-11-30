@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=https://rigdepot.code2rich.com/schema/repo/v1/rigdepot.schema.json
+schema: 1
+name: 示例科技的 AI 资源
+locale: zh-CN
+secrets:
+  SHOP_TEST_SSH_KEY:
+    label: 你自己登录商城测试服务器的 SSH 私钥
+    howto: 用你自己的 ~/.ssh 下的私钥；没有的话找运维开通
+  PAY_TEST_WIN_PASSWORD:
+    label: 支付测试 Windows 机器的登录口令
+    howto: 找支付组的运维开通
