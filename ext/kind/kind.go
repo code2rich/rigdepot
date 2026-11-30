@@ -43,6 +43,9 @@ type Kind interface {
 
 	// Forms lists the forms a resource of this kind can be delivered in, in order of
 	// preference. The order is the fallback rule.
+	//
+	// A kind whose Specs are Mappers (an environment, a server, a database) returns none: its
+	// resources reach the tools only as part of the environment map.
 	Forms() []Form
 }
 

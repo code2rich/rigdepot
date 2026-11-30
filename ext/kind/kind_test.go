@@ -246,3 +246,42 @@ func TestDefaultRegistry(t *testing.T) {
 	}
 	mustPanic(t, "Register after the default registry was read", func() { Register(prompt{id: "agent"}) })
 }
+
+func TestDefaultLevel(t *testing.T) {
+	cases := map[resource.Tier]Level{
+		resource.TierDev:     LevelRead,
+		resource.TierTest:    LevelRead,
+		resource.TierStaging: LevelNone,
+		resource.TierProd:    LevelNone,
+		"":                   LevelNone,
+		"uat":                LevelNone,
+	}
+	for tier, want := range cases {
+		if got := DefaultLevel(tier); got != want {
+			t.Errorf("DefaultLevel(%q) = %q, want %q", tier, got, want)
+		}
+	}
+}
+
+// envSpec is how the environment kind's Spec looks to the core: a Mapper, found by a type
+// assertion like every optional interface of a Spec.
+type envSpec struct{}
+
+func (envSpec) MapEntry() MapEntry {
+	return MapEntry{Kind: resource.KindEnv, Code: "shop-test", Name: "Shop test",
+		Env: &EnvEntry{Tier: resource.TierTest, Accounts: []MapAccount{{Name: "operations", User: "ops-admin"}}}}
+}
+
+func TestMapperIsFoundByTypeAssertion(t *testing.T) {
+	var s Spec = envSpec{}
+	m, ok := s.(Mapper)
+	if !ok {
+		t.Fatal("the Spec is not a Mapper")
+	}
+	if e := m.MapEntry(); e.Env == nil || e.Server != nil || e.Database != nil || e.Env.Tier != resource.TierTest {
+		t.Errorf("entry: %+v", e)
+	}
+	if _, ok := Spec(promptSpec{}).(Mapper); ok {
+		t.Error("a prompt is a Mapper")
+	}
+}

@@ -3,7 +3,10 @@
 
 package kind
 
-import "github.com/code2rich/rigdepot/ext/adapter"
+import (
+	"github.com/code2rich/rigdepot/ext/adapter"
+	"github.com/code2rich/rigdepot/ext/resource"
+)
 
 // This file has the optional interfaces a Spec implements to tell the core more than how to
 // render it, in the manner of SecretUser: the core asks for each with a type assertion and never
@@ -126,6 +129,21 @@ type Connection struct {
 	OnDemand bool
 	// Tools are the tools the repository lists for it, possibly none.
 	Tools []ConnectionTool
+
+	// Environment is the code of the environment the server connects to (env: in the
+	// repository; the field has a longer name because Env above is the process environment);
+	// empty when it is not bound to one. The single entry decides by that environment's tier
+	// which of its tools the AI gets.
+	Environment string
+	// Tier is the tier of Environment. A kind cannot know it, because the environment is
+	// another resource: a kind leaves it empty, and the core fills it in from the environment
+	// before it keeps the connection on the person's computer. Environment without Tier means
+	// the tier could not be found out, and whoever reads it treats the server as the most
+	// guarded.
+	Tier resource.Tier
+	// Database is the code of the database the server is the channel to (database: in the
+	// repository); empty when it is none.
+	Database string
 }
 
 // ConnectionTool is a tool a repository lists for an MCP server.
@@ -134,4 +152,9 @@ type ConnectionTool struct {
 	Summary string
 	// Writes: calling it changes data.
 	Writes bool
+	// Statement is the name of the argument that carries the statement the tool runs, such as
+	// the SQL of a query tool; empty when it has none. A tool of a server bound to an
+	// environment of TierTest or above that sets neither Writes nor Statement is treated as
+	// one that writes: nothing says what it does.
+	Statement string
 }

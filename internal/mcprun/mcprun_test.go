@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -401,5 +402,134 @@ func TestLineWriter(t *testing.T) {
 	wg.Wait()
 	if n := len(answers(t, buf.String())); n != 20 {
 		t.Errorf("%d answers", n)
+	}
+}
+
+// Keep writes the environment a server is bound to, its tier and which argument of a tool is the
+// statement, for the single entry to decide by; Load reads them back.
+func TestKeepWritesTheEnvironment(t *testing.T) {
+	data, err := home.At(filepath.Join(t.TempDir(), "data"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := &desired.State{Resources: []desired.Resource{
+		{Ref: resource.Ref{Kind: "mcp", Code: "shop-db"}, Meta: resource.Meta{Name: "Shop test database"},
+			Spec: connSpec{kind.Connection{Transport: "stdio", Command: "npx",
+				Env:         map[string]adapter.Value{"MYSQL_PASSWORD": {Secret: "SHOP_TEST_DB_RO"}},
+				Environment: "shop-test", Tier: resource.TierTest, Database: "shop-test-mysql",
+				Tools: []kind.ConnectionTool{
+					{Name: "query", Statement: "sql"},
+					{Name: "list_tables"},
+					{Name: "execute", Writes: true},
+				}}}},
+		{Ref: resource.Ref{Kind: "mcp", Code: "jira"}, Meta: resource.Meta{Name: "Jira"},
+			Spec: connSpec{kind.Connection{Transport: "http", URL: "https://jira.example.com/mcp"}}},
+	}}
+	if _, err := Keep(data, st); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(data.Join(home.MCPDir, "shop-db.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"environment": "shop-test"`, `"tier": "test"`, `"statement": "sql"`, `"MYSQL_PASSWORD"`} {
+		if !strings.Contains(string(raw), want) {
+			t.Errorf("the file has no %s:\n%s", want, raw)
+		}
+	}
+	s, err := Load(data, "shop-db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Environment != "shop-test" || s.Tier != resource.TierTest || s.GuardTier() != resource.TierTest {
+		t.Errorf("environment %q, tier %q, guarded as %q", s.Environment, s.Tier, s.GuardTier())
+	}
+	want := []Tool{{Name: "query", Statement: "sql"}, {Name: "list_tables"}, {Name: "execute", Writes: true}}
+	if !slices.Equal(s.Tools, want) {
+		t.Errorf("tools: %+v, want %+v", s.Tools, want)
+	}
+	if s.Env["MYSQL_PASSWORD"].Secret != "SHOP_TEST_DB_RO" {
+		t.Errorf("the process environment got lost next to the environment it is bound to: %+v", s.Env)
+	}
+
+	// A server that is not bound to an environment says nothing about one.
+	raw, err = os.ReadFile(data.Join(home.MCPDir, "jira.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), `"environment"`) || strings.Contains(string(raw), `"tier"`) {
+		t.Errorf("an unbound server's file names an environment:\n%s", raw)
+	}
+}
+
+// A file written by 0.1.0, before environments existed, reads as a server that is not bound.
+func TestLoadReadsAFileFromBeforeEnvironments(t *testing.T) {
+	data, err := home.At(filepath.Join(t.TempDir(), "data"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := data.EnsureSub(home.MCPDir); err != nil {
+		t.Fatal(err)
+	}
+	old := `{
+  "schema": 1,
+  "code": "jira",
+  "name": "Jira",
+  "digest": "sha256:1",
+  "transport": "stdio",
+  "command": "npx",
+  "args": ["-y", "jira-mcp"],
+  "env": {"JIRA_TOKEN": {"secret": "JIRA_API_TOKEN"}},
+  "onDemand": false,
+  "tools": [{"name": "search_issues", "summary": "Search"}, {"name": "create_issue", "writes": true}]
+}
+`
+	if err := os.WriteFile(data.Join(home.MCPDir, "jira.json"), []byte(old), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s, err := Load(data, "jira")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Environment != "" || s.Tier != "" || s.GuardTier() != "" {
+		t.Errorf("an old file is bound: environment %q, tier %q, guarded as %q", s.Environment, s.Tier, s.GuardTier())
+	}
+	if s.Env["JIRA_TOKEN"].Secret != "JIRA_API_TOKEN" || len(s.Tools) != 2 || !s.Tools[1].Writes || s.Tools[0].Statement != "" {
+		t.Errorf("an old file read differently: %+v", s)
+	}
+}
+
+func TestLoadRefusesAnUnknownTier(t *testing.T) {
+	data, err := home.At(filepath.Join(t.TempDir(), "data"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := data.EnsureSub(home.MCPDir); err != nil {
+		t.Fatal(err)
+	}
+	file := `{"schema": 1, "code": "shop-db", "transport": "stdio", "command": "npx", "environment": "shop-uat", "tier": "uat"}`
+	if err := os.WriteFile(data.Join(home.MCPDir, "shop-db.json"), []byte(file), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(data, "shop-db"); !errors.Is(err, ErrUnreadable) {
+		t.Errorf("a tier this program does not know: %v, want ErrUnreadable", err)
+	}
+}
+
+func TestGuardTier(t *testing.T) {
+	cases := []struct {
+		s    Server
+		want resource.Tier
+	}{
+		{Server{}, ""},
+		{Server{Environment: "shop-test", Tier: resource.TierTest}, resource.TierTest},
+		{Server{Environment: "shop-prod", Tier: resource.TierProd}, resource.TierProd},
+		// Bound, and the tier was not known when the file was written: the strictest.
+		{Server{Environment: "shop-test"}, resource.TierProd},
+	}
+	for _, c := range cases {
+		if got := c.s.GuardTier(); got != c.want {
+			t.Errorf("%q/%q: GuardTier() = %q, want %q", c.s.Environment, c.s.Tier, got, c.want)
+		}
 	}
 }

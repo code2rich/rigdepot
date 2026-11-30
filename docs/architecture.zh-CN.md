@@ -184,14 +184,14 @@ HTTP 层负责翻译，领域层负责判断，基础层负责存。领域包之
 | 包 | 扩展什么 | 内置的 | 登记处 |
 | --- | --- | --- | --- |
 | `ext/adapter` | 一个 AI 编码工具：检测、能力、东西放在哪（一份声明式的档案，必要时加代码） | `claudecode`、`codex`、`opencode` | `builtin/all/adapters.go` |
-| `ext/kind` | 一种资源类型：在仓库里怎么放、Schema、解析、按优先顺序的形态 | `skill`、`mcp`、`workflow`、`agent`、`knowledge` | `builtin/all/kinds.go` |
+| `ext/kind` | 一种资源类型：在仓库里怎么放、Schema、解析、按优先顺序的形态；环境、服务器、数据库没有形态，改为交出环境地图的条目（`Mapper`） | `skill`、`mcp`、`workflow`、`agent`、`knowledge` | `builtin/all/kinds.go` |
 | `ext/check` | 一条检查规则：对一个资源的文件求值的纯函数 | 8 条 | `builtin/all/checks.go` |
 | `ext/identity` | 服务端的一种登录方式 | `oidc`、`gitlab` | `builtin/all/server/identity.go` |
 | `ext/notify` | 一个通知通道 | `email` | `builtin/all/server/notifiers.go` |
 | `ext/module` | 服务端的一个可选模块 | 还没有 | `modules/all/` |
 | `ext/secretbackend` | 用什么包住个人密钥的数据密钥（Vault、云 KMS 等） | 主密钥，在核心里（`internal/server/secrets`） | — |
 | `ext/source` | 服务端从哪取资源 | 还没定稿；服务端自己拉 Git 仓库 | — |
-| `ext/resource` | 共用类型：引用、元数据、资源包 | — | — |
+| `ext/resource` | 共用类型：引用、元数据、资源包、环境的四种级别 | — | — |
 
 每个可扩展的包都有一个名字以 `test` 结尾的子包作为测试套件（`adaptertest`、`kindtest`、`checktest`）；内置项的测试只有几行，把它交给套件。
 

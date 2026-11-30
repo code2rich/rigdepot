@@ -17,6 +17,9 @@ const (
 	KindWorkflow  = "workflow"  // workflows/<code>.yaml, ordered steps with checks
 	KindAgent     = "agent"     // agents/<code>/, a role with its own skills
 	KindKnowledge = "knowledge" // knowledge/<code>.yaml, a pointer to a knowledge base
+	KindEnv       = "env"       // envs/<code>.yaml, an environment with its tier
+	KindServer    = "server"    // servers/<code>.yaml, a machine of an environment
+	KindDatabase  = "database"  // databases/<code>.yaml, a database of an environment
 )
 
 // Ref identifies one resource, and optionally one published version of it. It is comparable, so

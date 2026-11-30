@@ -55,6 +55,24 @@ type Server struct {
 	// OnDemand: delivered as a skill that calls it through rgd mcp call; Serve leaves it out.
 	OnDemand bool   `json:"onDemand"`
 	Tools    []Tool `json:"tools,omitempty"`
+	// Environment is the code of the environment the server is bound to (env: in the
+	// repository, kind.Connection.Environment), empty when none; Tier is that environment's tier. The
+	// key is "environment" because "env" already holds the process environment. Files written
+	// before environments existed have neither, and read as servers that are not bound.
+	// Environment without Tier means the tier was not known when the file was written: treat
+	// the server as the most guarded (GuardTier does).
+	Environment string        `json:"environment,omitempty"`
+	Tier        resource.Tier `json:"tier,omitempty"`
+}
+
+// GuardTier returns the tier the single entry guards the server by: Tier; the empty Tier when the
+// server is not bound to an environment; and TierProd when it is bound but its tier is unknown,
+// so that not knowing never exposes more.
+func (s Server) GuardTier() resource.Tier {
+	if s.Environment != "" && s.Tier == "" {
+		return resource.TierProd
+	}
+	return s.Tier
 }
 
 // Value is a value of the environment or a header: a literal, or a literal followed by the value
@@ -69,6 +87,9 @@ type Tool struct {
 	Name    string `json:"name"`
 	Summary string `json:"summary,omitempty"`
 	Writes  bool   `json:"writes,omitempty"`
+	// Statement is the name of the argument that carries the statement, such as SQL; see
+	// kind.ConnectionTool.
+	Statement string `json:"statement,omitempty"`
 }
 
 // Secrets returns the names of the personal secrets the server needs, sorted, each once.
@@ -131,9 +152,10 @@ func Keep(data home.Dir, st *desired.State) (Kept, error) {
 			Schema: formatVersion, Code: r.Ref.Code, Name: r.Meta.Name, Digest: string(r.Digest),
 			Transport: conn.Transport, Command: conn.Command, Args: slices.Clone(conn.Args),
 			Env: values(conn.Env), URL: conn.URL, Headers: values(conn.Headers), OnDemand: conn.OnDemand,
+			Environment: conn.Environment, Tier: conn.Tier,
 		}
 		for _, t := range conn.Tools {
-			s.Tools = append(s.Tools, Tool{Name: t.Name, Summary: t.Summary, Writes: t.Writes})
+			s.Tools = append(s.Tools, Tool{Name: t.Name, Summary: t.Summary, Writes: t.Writes, Statement: t.Statement})
 		}
 		raw, err := json.MarshalIndent(s, "", "  ")
 		if err != nil {
@@ -183,6 +205,9 @@ func Load(data home.Dir, code string) (Server, error) {
 	}
 	if s.Schema < 1 || s.Schema > formatVersion || s.Code != code {
 		return Server{}, fmt.Errorf("%w: %s: not an MCP server this program can read", ErrUnreadable, p)
+	}
+	if s.Tier != "" && !s.Tier.Valid() {
+		return Server{}, fmt.Errorf("%w: %s: unknown tier %q", ErrUnreadable, p, s.Tier)
 	}
 	switch s.Transport {
 	case Stdio:

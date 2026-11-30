@@ -201,3 +201,54 @@ func TestMetaJSONNamesMatchTheRepositoryFormat(t *testing.T) {
 		t.Errorf("a Meta with only a name encodes as %s; fields the resource did not set must stay out", out)
 	}
 }
+
+// The kind identifiers of the environment map are part of the repository format: the
+// directories envs/, servers/ and databases/ and every Ref of their resources carry them.
+func TestEnvironmentKinds(t *testing.T) {
+	for kind, want := range map[string]string{KindEnv: "env", KindServer: "server", KindDatabase: "database"} {
+		if kind != want {
+			t.Errorf("kind %q, want %q", kind, want)
+		}
+	}
+}
+
+func TestTier(t *testing.T) {
+	if got := Tiers(); len(got) != 4 || got[0] != TierDev || got[1] != TierTest || got[2] != TierStaging || got[3] != TierProd {
+		t.Errorf("Tiers() = %v, want dev, test, staging, prod", got)
+	}
+	for _, tier := range Tiers() {
+		if !tier.Valid() {
+			t.Errorf("%q is not valid", tier)
+		}
+	}
+	for _, tier := range []Tier{"", "uat", "Prod", "production", "perf"} {
+		if tier.Valid() {
+			t.Errorf("%q is valid; a repository cannot make up a tier", tier)
+		}
+	}
+	cases := []struct {
+		t, u Tier
+		want bool
+	}{
+		{TierDev, TierDev, true},
+		{TierTest, TierDev, true},
+		{TierDev, TierTest, false},
+		{TierStaging, TierTest, true},
+		{TierProd, TierStaging, true},
+		{TierTest, TierStaging, false},
+		{TierStaging, TierProd, false},
+		// Not bound to an environment: below every tier.
+		{"", TierDev, false},
+		{"", "", true},
+		{TierDev, "", true},
+		// A tier this program does not know is the strictest, never the loosest.
+		{"uat", TierProd, true},
+		{"uat", TierTest, true},
+		{TierProd, "uat", false},
+	}
+	for _, c := range cases {
+		if got := c.t.AtLeast(c.u); got != c.want {
+			t.Errorf("Tier(%q).AtLeast(%q) = %v, want %v", c.t, c.u, got, c.want)
+		}
+	}
+}

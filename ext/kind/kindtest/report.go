@@ -26,6 +26,7 @@ const (
 	checkSecrets       check = "secrets"       // no artifact carries a secret reference as text
 	checkDeterministic check = "deterministic" // the same resource and tool give the same artifacts
 	checkDelivered     check = "delivered"     // a tool that takes everything gets every resource
+	checkMap           check = "map"           // a kind.Mapper's entry is well formed and its own
 )
 
 // reporter is the part of *testing.T the suite uses. It lets the suite's own tests run the suite

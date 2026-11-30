@@ -38,7 +38,9 @@
 //
 //	[fixtures]       the fixtures are laid out as described above
 //	[schema]         Schema is not empty, is JSON, and compiles as the core compiles it
-//	[forms]          there is a form; each has a Render and a Degraded that is a message key
+//	[forms]          each form has a Render and a Degraded that is a message key; there is a
+//	                 form, unless the resources are kind.Mapper entries (an environment, a
+//	                 server, a database), which reach the tools through the environment map
 //	[valid]          every valid fixture is read and parsed
 //	[invalid]        every invalid fixture is refused, and a reason names its field
 //	[render]         a form that applies returns artifacts and no error other than
@@ -53,6 +55,11 @@
 //	                 arguments, URL, environment or headers a secret is adapter.Value.Secret
 //	[deterministic]  the same resource and tool give the same artifacts
 //	[delivered]      a tool that takes everything gets every valid resource
+//	[map]            a resource whose Spec is a kind.Mapper gives its own entry: the
+//	                 resource's kind and code, the meta's name and summary, exactly the part
+//	                 for its kind, a valid tier, well-formed codes and levels. [secrets] also
+//	                 covers the entry: it holds no ${secret:…}, and [deterministic] that it is
+//	                 the same every time
 //
 // Unlike the package it tests, this package depends on the core: it reads the fixtures with
 // internal/repoformat, so that a kind is checked the way the programs will use it. It is only

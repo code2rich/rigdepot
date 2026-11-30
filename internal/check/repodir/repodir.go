@@ -38,8 +38,11 @@ var layout = []struct {
 	dir, kind, ext string
 }{
 	{"agents", resource.KindAgent, ""},
+	{"databases", resource.KindDatabase, ".yaml"},
+	{"envs", resource.KindEnv, ".yaml"},
 	{"knowledge", resource.KindKnowledge, ".yaml"},
 	{"mcp", resource.KindMCP, ".yaml"},
+	{"servers", resource.KindServer, ".yaml"},
 	{"skills", resource.KindSkill, ""},
 	{"workflows", resource.KindWorkflow, ".yaml"},
 }

@@ -1,0 +1,7 @@
+meta:
+  name: Shop test
+  summary: The shop's integration environment
+tier: test
+admin: https://shop-test.example.com/admin
+user: ops-admin
+password: "${secret:SHOP_TEST_OPS_PASSWORD}"

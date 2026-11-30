@@ -105,10 +105,9 @@ func checkKindSchema(r reporter, k kind.Kind) {
 	}
 }
 
+// checkKindForms checks each form. That there is none is only a problem for a resource that is
+// not a kind.Mapper, which runValid checks once it has one.
 func checkKindForms(r reporter, forms []kind.Form) {
-	if len(forms) == 0 {
-		r.fail(checkForms, "Forms is empty: a resource of this kind could never be delivered")
-	}
 	for i, f := range forms {
 		if f.Render == nil {
 			r.fail(checkForms, "form %d has no Render", i)
@@ -245,6 +244,18 @@ func runValid(r reporter, k kind.Kind, forms []kind.Form, cfg []byte, src, code 
 	res, ok := repo.Lookup(code)
 	if !ok {
 		r.fatal(checkValid, "the resource was not read:\n%s", describeIssues(repo))
+	}
+	m, isMapper := res.Spec.(kind.Mapper)
+	if isMapper {
+		r.run("map", func(r reporter) { checkMapEntry(r, res, m) })
+	}
+	if len(forms) == 0 {
+		if !isMapper {
+			r.fail(checkForms, "Forms is empty and the resource is not a kind.Mapper: it could never be delivered")
+		}
+		// An environment, a server or a database reaches the tools through the environment
+		// map, not on its own.
+		return
 	}
 	for _, tool := range tools {
 		r.run(tool.name, func(r reporter) { checkDelivery(r, res, forms, tool.caps, tool.name == "everything") })

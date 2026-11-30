@@ -8,7 +8,9 @@ import (
 	"io/fs"
 	"os"
 	"reflect"
+	"slices"
 	"testing"
+	"testing/fstest"
 
 	"github.com/code2rich/rigdepot/ext/resource"
 	"github.com/code2rich/rigdepot/internal/check"
@@ -48,6 +50,28 @@ func TestLoad(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Load =\n%+v\nwant\n%+v", got, want)
+	}
+}
+
+// The samples of the environment rules are repositories with environments, servers and
+// databases: single files with a meta key, like an MCP server.
+func TestLoadEnvironments(t *testing.T) {
+	fsys := fstest.MapFS{
+		"envs/shop-test.yaml":         {Data: []byte("meta:\n  name: Shop test\ntier: test\n")},
+		"servers/shop-test-app.yaml":  {Data: []byte("meta:\n  name: App\nenv: shop-test\n")},
+		"databases/shop-test-db.yaml": {Data: []byte("meta:\n  name: DB\nenv: shop-test\n")},
+	}
+	got, err := Load(fsys)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var refs []string
+	for _, r := range got {
+		refs = append(refs, r.Ref.String()+" "+r.Meta.Name)
+	}
+	want := []string{"database/shop-test-db DB", "env/shop-test Shop test", "server/shop-test-app App"}
+	if !slices.Equal(refs, want) {
+		t.Errorf("Load = %v, want %v", refs, want)
 	}
 }
 
