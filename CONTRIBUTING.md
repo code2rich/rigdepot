@@ -125,7 +125,7 @@ examples/     a sample resource repository, and one broken one per check rule
 test/         end-to-end tests, and the optional tests against real AI tools
 deploy/       Compose files, systemd unit, packaging scripts, reverse proxy samples
 scripts/      install.sh, install.ps1
-docs/         the deployment guide and the architecture tour
+docs/         the deployment guide, the architecture tour, environments and the check rules
 tools/dev/    the one development command
 brand.json    every name the code uses, in one file
 ```
@@ -395,6 +395,23 @@ Ask first: can it be rendered as one of the four existing artifacts? If yes, it 
 3. Register it: one line in `builtin/all/kinds.go`, `kind.Register(<kind>.New())`.
 4. `go run ./tools/dev gen` (it copies the schema to `schema/repo/v1/kinds/`), then `check`.
 5. For the console to show the kind by name rather than as a generic resource, add it to `KIND_NAME` and `KIND_ICON` in `web/src/ui/resource.tsx` and `res.kind.<kind>` to both `web.json` files.
+
+### A new field of an environment, a server or a database
+
+An environment, a server and a database are described in four places that must agree: the repository's schema, the Go map entry, the HTTP contract, and what the AI and people are shown. Tests tie them together, so a field added in one place and forgotten in another fails `check`. Say the field is a database's `charset`:
+
+1. **The repository schema**, `builtin/kinds/database/schema.json`. Add samples that pass and fail under `builtin/kinds/database/testdata/valid/` and `invalid/` (an invalid sample's file name is `<field path>--<what is wrong>.yaml`), and, for the schema alone, under `schema/repo/v1/kinds/testdata/database/`. `go run ./tools/dev gen` copies the schema to `schema/repo/v1/kinds/`.
+2. **The parser**, `builtin/kinds/database/database.go`: the `file` struct, and `Parse` where the value needs checking beyond the schema. A field that may hold a `${secret:NAME}` reference must also be allowed in `secretAllowed`; nothing else may hold one, and a secret's value never reaches a map entry.
+3. **The Go map entry**, if the AI or people should see the field: `kind.DatabaseEntry` in `ext/kind/mapper.go` (`EnvEntry` and `ServerEntry` for the other two), filled in by the kind's `MapEntry()`. The `kindtest` suite and the kind's tests cover it.
+4. **The contract**, `api/openapi.yaml`: `DatabaseDefinition` (what the web registers) and `EnvMapDatabase` (`GET /me/envmap`); then `go run ./tools/dev gen` for the generated server, client and console types. `api/envdrift_test.go` compares the definitions with the repository schemas (names, required, types, enums, patterns, bounds) and `EnvMap*` with the Go entries, so it fails until steps 1, 3 and 4 agree. Something the server works out rather than reads from the file goes into that test's list of additions.
+5. **The server's answer**, `envMapDatabase` in `internal/server/api_envmap.go`.
+6. **Redaction.** Decide whether the field says how to connect (an address of a bastion, a port, an account, a limit of a channel). If it does, clear it in `Redact` in `internal/envmap/redact.go`: staging, production and anything at level `none` must not show it, in the map, in `rgd env` and in `GET /me/envmap` alike, which all go through `envmap.Resolve`. Extend `TestResolveRedacts`.
+7. **The map**, `internal/envmap/render.go`, with its texts in `locales/en/envmap.json` and `locales/zh-CN/envmap.json`. Rewrite the golden files with `go test ./internal/envmap -update` and read the diff. The console writes the same map in `web/src/pages/envs/aimap.ts`, and `aimap.test.ts` compares it with those golden files; show the field in the details drawer (`drawer.tsx`) as well.
+8. **`rgd env`**, `internal/cli/env.go`: the JSON documents (`databaseDoc` from a repository, `envsFromAPI` from the server, so both sources give the field) and `writeEnvShow`, with tests in `internal/cli/env_test.go` and `cmd/rgd/envcmd_test.go`.
+9. **The rules**, if one should look at the field: `envref` and `envtier` read the files through `builtin/checks/internal/envpeers`; the broken samples' peers are built from the files by `internal/check/repodir/mapentry.go`, which needs the field too.
+10. **The documentation**: the field tables in [docs/environments.md](docs/environments.md) and its Chinese copy, and `examples/resources` if the sample should show it. Then `go run ./tools/dev check`, and `rgd env show` and `rgd sync --plan` on the sample in a shell with an empty home.
+
+A new value of `tier` is not a field: the four tiers are fixed, because the rules and the single entry decide by them what production is. Open an issue instead.
 
 ### Notification channels and sign-in methods
 

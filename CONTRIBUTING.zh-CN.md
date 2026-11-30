@@ -125,7 +125,7 @@ examples/     示例资源仓库，以及每条检查规则一个的「故意犯
 test/         端到端测试，以及对着真实 AI 工具的可选测试
 deploy/       Compose 文件、systemd 单元、打包脚本、反向代理样例
 scripts/      install.sh、install.ps1
-docs/         部署指南和架构导览
+docs/         部署指南、架构导览、环境和检查规则
 tools/dev/    开发用的那一条命令
 brand.json    代码用到的所有名字，都在这一个文件里
 ```
@@ -396,6 +396,23 @@ PR 里写明：核对的工具版本、怎么核对的、哪些形态原生支�
 3. 登记：在 `builtin/all/kinds.go` 加一行 `kind.Register(<类型>.New())`。
 4. `go run ./tools/dev gen`（它把 Schema 复制到 `schema/repo/v1/kinds/`），再 `check`。
 5. 想让控制台显示这种类型的名字，而不是当成通用资源，在 `web/src/ui/resource.tsx` 的 `KIND_NAME`、`KIND_ICON` 里加上它，并在两个 `web.json` 里加 `res.kind.<类型>`。
+
+### 给环境、服务器、数据库加一个字段
+
+环境、服务器、数据库的字段写在四处，四处必须一致：仓库 Schema、Go 的地图条目、HTTP 契约，以及给 AI 和人看的输出。测试把它们拴在一起，只改一处、漏了别处，`check` 就不过。以给数据库加一个 `charset` 为例：
+
+1. **仓库 Schema**，`builtin/kinds/database/schema.json`。在 `builtin/kinds/database/testdata/valid/`、`invalid/` 下加正反样例（反例的文件名是 `<字段路径>--<错在哪>.yaml`），只测 Schema 的样例放在 `schema/repo/v1/kinds/testdata/database/`。`go run ./tools/dev gen` 把 Schema 复制到 `schema/repo/v1/kinds/`。
+2. **解析**，`builtin/kinds/database/database.go`：`file` 结构体，以及 Schema 管不到、要在 `Parse` 里核对的地方。能写 `${secret:名字}` 引用的字段还要在 `secretAllowed` 里放行；别的字段一律不能写引用，密钥的值也永远不进地图条目。
+3. **Go 的地图条目**（AI 或人要看到这个字段时）：`ext/kind/mapper.go` 里的 `kind.DatabaseEntry`（另两类是 `EnvEntry`、`ServerEntry`），由类型的 `MapEntry()` 填。`kindtest` 套件和类型自己的测试覆盖它。
+4. **契约**，`api/openapi.yaml`：`DatabaseDefinition`（网页登记的请求体）和 `EnvMapDatabase`（`GET /me/envmap`）；再 `go run ./tools/dev gen` 重新生成服务端、客户端和控制台的类型。`api/envdrift_test.go` 拿定义和仓库 Schema 比（字段名、必填、类型、枚举、pattern、界限），拿 `EnvMap*` 和 Go 条目比，第 1、3、4 步不一致它就失败。服务端算出来、而不是从文件读的字段，加进这个测试的「服务端添加」列表。
+5. **服务端的应答**，`internal/server/api_envmap.go` 的 `envMapDatabase`。
+6. **隐藏连接细节。** 想清楚这个字段算不算「怎么连」（跳板、端口、账号、通道的限制）。算的话，在 `internal/envmap/redact.go` 的 `Redact` 里清掉：预发、生产和档位为 `none` 的都不能出现它，地图、`rgd env`、`GET /me/envmap` 都一样，三者都经 `envmap.Resolve`。补 `TestResolveRedacts`。
+7. **地图**，`internal/envmap/render.go`，文案在 `locales/en/envmap.json`、`locales/zh-CN/envmap.json`。用 `go test ./internal/envmap -update` 重写黄金文件，逐行看差异。控制台在 `web/src/pages/envs/aimap.ts` 里写同一份地图，`aimap.test.ts` 拿它和这些黄金文件比；详情抽屉（`drawer.tsx`）里也显示这个字段。
+8. **`rgd env`**，`internal/cli/env.go`：JSON 文档（读仓库时的 `databaseDoc`、读服务端时的 `envsFromAPI`，两种来源都要有这个字段）和 `writeEnvShow`；测试在 `internal/cli/env_test.go` 和 `cmd/rgd/envcmd_test.go`。
+9. **检查规则**（要有规则看这个字段时）：`envref`、`envtier` 经 `builtin/checks/internal/envpeers` 读文件；故意犯错的样例的对照条目由 `internal/check/repodir/mapentry.go` 从文件里读，那里也要加。
+10. **文档**：[docs/environments.zh-CN.md](docs/environments.zh-CN.md) 和英文版里的字段表；示例要展示的话，改 `examples/resources`。最后 `go run ./tools/dev check`，并在主目录为空的 shell 里对示例仓库跑 `rgd env show`、`rgd sync --plan`。
+
+给 `tier` 加一个新值不算加字段：四个级别是固定的，规则和单一入口要靠它判断什么是生产。这种请先开 issue。
 
 ### 通知通道和登录方式
 
