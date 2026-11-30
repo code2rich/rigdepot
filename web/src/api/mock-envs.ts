@@ -442,3 +442,159 @@ export function envMap(products: readonly string[], tr: (l: L) => string, fresh:
     databases: databases.sort(byTierThenCode),
   }
 }
+
+/** The secret holding a database's read-only password: <ENVIRONMENT>_DB_RO, as the shop's are named. */
+const readSecret = (d: D) => `${d.env.toUpperCase().replaceAll('-', '_')}_DB_RO`
+const writeSecret = (d: D) => `${d.env.toUpperCase().replaceAll('-', '_')}_DB_RW`
+
+/** The channels' tools: a query marked with its statement, and what the single entry hides on test. */
+const CHANNEL_TOOLS: Record<string, { name: string; summary: L; statement?: string; writes?: boolean }[]> = {
+  'shop-dev-db': [
+    { name: 'query', summary: ['Run a query', '执行一条查询'], statement: 'sql' },
+    { name: 'execute', summary: ['Run a write statement', '执行写语句'], writes: true },
+  ],
+  'shop-db': [
+    { name: 'query', summary: ['Run a query', '执行一条查询'], statement: 'sql' },
+    { name: 'list_tables', summary: ['List the tables', '列出表'] },
+    { name: 'execute', summary: ['Run a write statement', '执行写语句'], writes: true },
+  ],
+  'pay-db': [{ name: 'query', summary: ['Run a query', '执行一条查询'], statement: 'sql' }],
+  'shop-stg-db': [{ name: 'query', summary: ['Run a query', '执行一条查询'], statement: 'sql' }],
+}
+
+/**
+ * envDefinition is the catalog's view of an environment, server or database of the stand-in, or of a
+ * database's channel: its document as the repository has it, with secrets as ${secret:NAME} references.
+ * Undefined when the code is none of them or not visible to someone in products.
+ */
+export function envResource(
+  code: string,
+  products: readonly string[],
+  tr: (l: L) => string,
+): Omit<Schemas['CatalogResource'], 'enabled' | 'installed_people' | 'my_installs'> | undefined {
+  const envs = ENVS.filter((e) => e.scope === 'org' || products.includes(e.scope))
+  const visible = (env: string) => envs.find((e) => e.code === env)
+  const base = (kind: string, name: L, env: E, summary?: L) => ({
+    code,
+    kind,
+    name: tr(name),
+    ...(summary ? { summary: tr(summary) } : {}),
+    stages: ['develop', 'test', 'ops'],
+    audience: 'rd' as const,
+    scope: env.scope,
+    policy: 'recommended' as const,
+    origin: env.origin,
+    version: env.origin === 'web' ? 1 : 3,
+    maintainers: [{ id: '0193a4b2-6c1e-7a00-8000-000000000001', username: 'xuran', display_name: 'Xu Ran' }],
+    digest: 'sha256:9b1c4f9a5c0d7e2b1a3c6d8e0f2a4b6c8d0e1f3a5b7c9d1e3f5a7b9c1d3e5f7a',
+    published_at: new Date(Date.now() - 20 * 86_400_000).toISOString(),
+    files: [],
+    references: [],
+    referenced_by: [],
+  })
+  const e = ENVS.find((x) => x.code === code)
+  if (e && visible(e.code)) {
+    return {
+      ...base('env', e.name, e, e.summary),
+      definition: {
+        tier: e.tier,
+        ...(e.urls.length ? { urls: e.urls.map(([name, url]) => ({ name: tr(name), url })) } : {}),
+        ...(e.accounts.length
+          ? {
+              accounts: e.accounts.map(([name, user]) => ({
+                name: tr(name),
+                user,
+                password: '${secret:' + `${e.code}_${user}`.toUpperCase().replaceAll('-', '_') + '}',
+              })),
+            }
+          : {}),
+        ...(e.depends.length ? { depends: e.depends.map(([env, note]) => ({ env, note: tr(note) })) } : {}),
+        ...(e.rules.length ? { rules: e.rules.map(tr) } : {}),
+      },
+    }
+  }
+  const h = HOSTS.find((x) => x.code === code)
+  const he = h && visible(h.env)
+  if (h && he) {
+    return {
+      ...base('server', h.name, he),
+      definition: {
+        env: h.env,
+        host: h.host,
+        os: 'linux',
+        role: tr(h.role),
+        ...(h.via ? { via: h.via } : {}),
+        login: {
+          method: h.login[0],
+          ...(h.login[1] ? { user: h.login[1] } : {}),
+          ...(h.login[0] === 'ssh-key' ? { key: '${secret:SSH_PRIVATE_KEY}' } : {}),
+        },
+        ...(h.paths.length ? { paths: h.paths.map(([path, note]) => ({ path, note: tr(note) })) } : {}),
+        ...(h.level ? { access: { level: h.level } } : {}),
+      },
+    }
+  }
+  const d = DBS.find((x) => x.code === code)
+  const de = d && visible(d.env)
+  if (d && de) {
+    return {
+      ...base('database', d.name, de),
+      definition: {
+        env: d.env,
+        engine: d.engine,
+        version: d.version,
+        ...(d.host ? { host: d.host } : {}),
+        ...(d.port ? { port: d.port } : {}),
+        database: d.database,
+        ...(d.via ? { via: d.via } : {}),
+        ...(d.read || d.write
+          ? {
+              accounts: {
+                ...(d.read ? { read: { user: d.read, password: '${secret:' + readSecret(d) + '}' } } : {}),
+                ...(d.write
+                  ? { write: { user: d.write, password: '${secret:' + writeSecret(d) + '}', ai: false } }
+                  : {}),
+              },
+            }
+          : {}),
+        ...(d.notes.length ? { notes: d.notes.map(tr) } : {}),
+        ...(d.level
+          ? {
+              access: {
+                level: d.level,
+                ...(d.rows ? { max_rows: d.rows } : {}),
+                ...(d.timeout ? { timeout: d.timeout } : {}),
+              },
+            }
+          : {}),
+      },
+    }
+  }
+  const c = DBS.find((x) => x.channel?.[0] === code)
+  const ce = c && visible(c.env)
+  if (c?.channel && ce) {
+    return {
+      ...base('mcp', c.channel[1], ce),
+      secrets: [{ name: readSecret(c), configured: true }],
+      delivery: 'native',
+      definition: {
+        env: c.env,
+        database: c.code,
+        server: {
+          type: 'stdio',
+          command: 'npx',
+          args: ['-y', `@example/${c.engine}-mcp@2.1.0`, '--read-only'],
+          env: {
+            DB_HOST: c.host ?? '',
+            DB_NAME: c.database,
+            DB_USER: c.read ?? '',
+            DB_PASSWORD: '${secret:' + readSecret(c) + '}',
+          },
+        },
+        delivery: 'native',
+        tools: (CHANNEL_TOOLS[code] ?? []).map((t) => ({ ...t, summary: tr(t.summary) })),
+      },
+    }
+  }
+  return undefined
+}

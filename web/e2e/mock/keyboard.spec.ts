@@ -61,6 +61,24 @@ test('a resource row opens the editing drawer from the keyboard', async ({ page 
   await throughOverlay(page, row)
 })
 
+test('an environment card and a server row open their drawer from the keyboard', async ({ page }) => {
+  await page.goto('/envs?mock=member&lang=en')
+  const card = page.locator('.ec').first()
+  await expect(card).toBeVisible()
+  await tabTo(page, card, 120)
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/envs\/env\/[a-z0-9-]+/)
+  await throughOverlay(page, card)
+  await expect(page).toHaveURL(/\/envs(\?|$)/)
+
+  await page.getByRole('button', { name: /^Servers/ }).click()
+  const row = page.locator('tbody tr[tabindex="0"]').first()
+  await tabTo(page, row, 40)
+  await page.keyboard.press(' ')
+  await expect(page).toHaveURL(/\/envs\/server\/[a-z0-9-]+/)
+  await throughOverlay(page, row)
+})
+
 test('the feedback button opens its dialog from the keyboard', async ({ page }) => {
   await page.goto('/?mock=member&lang=en')
   const fab = page.locator('button.fab')

@@ -3,7 +3,9 @@
 
 // Creating a resource on the web (prototype kindPicker and the new-resource drawer). Skills, workflows and
 // agents belong in a resource repository; uploading their directory as an archive is the fallback. MCP
-// servers and knowledge pointers are one document, filled in here. Either way the result is a draft: the
+// servers and knowledge pointers are one document, filled in here. Environments, servers and databases are
+// one document too, filled in field by field with the environments page's form, which takes the names of
+// secrets, never a password (docs/architecture/14-environments.md). Either way the result is a draft: the
 // editing drawer opens on it, to check and publish.
 
 import { useRef, useState } from 'preact/hooks'
@@ -17,6 +19,8 @@ import { toast } from '../../ui/toast'
 import { parseDefinition, putDocument, templateFor, tooBig, uploadBundle } from './content'
 import { BasicFields, DeliveryFields, type Settings } from './fields'
 import { DIRECTORY_KINDS, WEB_KINDS, kindDescription } from './labels'
+import { EnvFields, envTier, useEnvContext } from '../envs/register-dialog'
+import { REG_KINDS, blankForm, definitionOf, problems, type Form, type RegKind } from '../envs/register'
 
 export function Create(props: {
   products: readonly Schemas['Product'][]
@@ -26,6 +30,18 @@ export function Create(props: {
 }) {
   const [kind, setKind] = useState<string | null>(null)
   if (!kind) return <KindPicker onPick={setKind} onClose={props.onClose} />
+  if (REG_KINDS.includes(kind as RegKind)) {
+    return (
+      <NewEnvDocument
+        kind={kind as RegKind}
+        products={props.products}
+        stages={props.stages}
+        onBack={() => setKind(null)}
+        onClose={props.onClose}
+        onCreated={props.onCreated}
+      />
+    )
+  }
   return DIRECTORY_KINDS.includes(kind) ? (
     <NewUpload kind={kind} onBack={() => setKind(null)} onClose={props.onClose} onCreated={props.onCreated} />
   ) : (
@@ -315,6 +331,114 @@ function NewDocument(props: {
         stages={props.stages}
         products={props.products}
       />
+      <Fail error={error} />
+    </Drawer>
+  )
+}
+
+/** NewEnvDocument registers an environment, a server or a database, field by field. */
+function NewEnvDocument(props: {
+  kind: RegKind
+  products: readonly Schemas['Product'][]
+  stages: readonly Schemas['Stage'][]
+  onBack: () => void
+  onClose: () => void
+  onCreated: (code: string) => void
+}) {
+  const ctx = useEnvContext()
+  const [code, setCode] = useState('')
+  const [form, setForm] = useState<Settings>({
+    name: '',
+    summary: '',
+    audience: 'rd',
+    stages: [],
+    scope: 'org',
+    policy: 'recommended',
+    when: '',
+  })
+  const [env, setEnv] = useState<Form>(() => blankForm(props.kind, 'org'))
+  const [tried, setTried] = useState(false)
+  const [error, setError] = useState<unknown>(null)
+  const [busy, setBusy] = useState(false)
+
+  // The environment a server or database belongs to defaults to the first of the map.
+  const whole: Form = {
+    ...env,
+    env: env.env || (props.kind === 'env' ? '' : (ctx.map?.envs[0]?.code ?? '')),
+    name: form.name,
+    code,
+    scope: form.scope,
+  }
+  const wrong = problems(whole, envTier(ctx, whole))
+
+  const submit = async () => {
+    setTried(true)
+    if (Object.keys(wrong).length > 0) return
+    setBusy(true)
+    setError(null)
+    const out = await putDocument(code, {
+      kind: props.kind,
+      meta: {
+        name: form.name.trim(),
+        summary: form.summary.trim() || undefined,
+        stages: form.stages,
+        audience: form.audience,
+        scope: form.scope,
+        policy: form.policy,
+        when: form.when.trim() || undefined,
+      },
+      definition: definitionOf(whole),
+    }).catch((err: unknown) => err)
+    setBusy(false)
+    if (out instanceof Error) {
+      setError(out)
+      return
+    }
+    toast(t('resources.new.created'))
+    props.onCreated(code)
+  }
+
+  return (
+    <Drawer
+      label={t('resources.new.kind_title', { kind: kindName(props.kind) })}
+      onClose={props.onClose}
+      head={<Head kind={props.kind} onBack={props.onBack} />}
+      foot={
+        <>
+          <button type="button" class="btn ghost" onClick={props.onClose}>
+            {t('ui.cancel')}
+          </button>
+          <button
+            type="button"
+            class="btn primary"
+            disabled={busy || !codeOk(code) || !form.name.trim()}
+            onClick={() => void submit()}
+          >
+            {t('resources.new.document_submit')}
+          </button>
+        </>
+      }
+    >
+      <BasicFields value={form} onChange={setForm} code={code} onCode={setCode} kind={props.kind} />
+      <div class="sect-t" style={{ margin: '8px 0 0' }}>
+        {t('resources.document.env')}
+      </div>
+      <EnvFields form={whole} onChange={setEnv} ctx={ctx} problems={tried ? wrong : {}} idPrefix="ne" />
+      <div class="callout info">
+        <span>{t('envs.reg.callout')}</span>
+      </div>
+      <DeliveryFields
+        value={form}
+        onChange={setForm}
+        kind={props.kind}
+        stages={props.stages}
+        products={props.products}
+      />
+      {tried && Object.keys(wrong).length > 0 && (
+        <p class="hint err" role="alert">
+          {t('envs.reg.fix')}
+        </p>
+      )}
       <Fail error={error} />
     </Drawer>
   )

@@ -5,14 +5,19 @@
 // their environment map (GET /api/v1/me/envmap). The tier strip on top counts each tier and filters by it;
 // below are three tabs: the environments in one lane per tier, then the servers and the databases as tables.
 // This is the first stage (v0.2, docs/architecture/14-environments.md): what the AI can do follows from the
-// tier, the level and the channel only. The details drawer behind /envs/<kind>/<code>, registering, and the
-// delivery preview come next (ENV1-23); requests, grants and the operations log with the access module.
+// tier, the level and the channel only. Every card and row opens the details drawer (/envs/<kind>/<code>,
+// drawer.tsx); the header has the delivery preview (preview.tsx) and, for those who manage resources,
+// registering (register.tsx). Requests, grants, showing a password and the operations log come with the
+// access module.
 
 import type { ComponentChildren } from 'preact'
 import { useState } from 'preact/hooks'
+import { useLocation, useRoute } from 'preact-iso'
 import { api, unwrap } from '../../api/client'
 import { t, type MessageKey } from '../../i18n'
 import { href } from '../../router/paths'
+import { role } from '../../shell/session'
+import { clickable } from '../catalog'
 import { Seg } from '../../ui/controls'
 import { Empty } from '../../ui/empty'
 import { Icon, type IconName } from '../../ui/icons'
@@ -29,7 +34,6 @@ import {
   level,
   tierCounts,
   toggleTier,
-  type Access,
   type Can,
   type Database,
   type Env,
@@ -40,79 +44,11 @@ import {
   type Tier,
   type TierFilter,
 } from './tiers'
+import { EnvDrawer, isEntryKind } from './drawer'
+import { AccessBadge, AccessCell, ENGINE, LOGIN, LevelBadge, TIER, TierBadge, originName } from './parts'
+import { Preview } from './preview'
+import { Register } from './register-dialog'
 import './envs.css'
-
-/** Each tier: its name, its badge style, and the two lines of the strip (the AI's default, who gets it). */
-const TIER: Record<Tier, [MessageKey, string, MessageKey, MessageKey]> = {
-  dev: ['envs.tier.dev', '', 'envs.tier.dev.level', 'envs.tier.dev.who'],
-  test: ['envs.tier.test', 'info', 'envs.tier.test.level', 'envs.tier.test.who'],
-  staging: ['envs.tier.staging', 'warn', 'envs.tier.staging.level', 'envs.tier.staging.who'],
-  prod: ['envs.tier.prod', 'bad', 'envs.tier.prod.level', 'envs.tier.prod.who'],
-}
-
-const LEVEL: Record<Level, [MessageKey, string]> = {
-  none: ['envs.level.none', ''],
-  read: ['envs.level.read', 'ok'],
-  write: ['envs.level.write', 'warn'],
-  exec: ['envs.level.exec', 'warn'],
-}
-
-const ACCESS: Record<Access['state'], [MessageKey, string]> = {
-  allowed: ['envs.access.allowed', 'ok'],
-  needs_secret: ['envs.access.needs_secret', 'warn'],
-  no_channel: ['envs.access.no_channel', ''],
-  not_granted: ['envs.access.not_granted', ''],
-  forbidden: ['envs.access.forbidden', 'bad'],
-}
-
-function TierBadge(props: { tier: Tier }) {
-  const [name, cls] = TIER[props.tier]
-  return (
-    <span class={`badge ${cls}`.trim()} data-tier={props.tier}>
-      {t(name)}
-    </span>
-  )
-}
-
-/** LevelBadge is the AI's level, and says so when it is the tier's default because none is written. */
-function LevelBadge(props: { x: Server | Database }) {
-  const { level: l, byDefault } = level(props.x)
-  const [name, cls] = LEVEL[l]
-  return (
-    <>
-      <span class={`badge ${cls}`.trim()}>{t(name)}</span>
-      {byDefault && <div class="sub">{t('envs.level.default')}</div>}
-    </>
-  )
-}
-
-function AccessBadge(props: { a: Access }) {
-  const [name, cls] = ACCESS[props.a.state]
-  return (
-    <span class={`badge ${cls}`.trim()}>
-      {props.a.state === 'forbidden' && <Icon name="ban" />}
-      {t(name)}
-    </span>
-  )
-}
-
-/** My access: the badge, and the secrets to set when that is what is missing. */
-function AccessCell(props: { a: Access }) {
-  const missing = props.a.state === 'needs_secret' ? (props.a.missing_secrets ?? []) : []
-  return (
-    <>
-      <AccessBadge a={props.a} />
-      {missing.length > 0 && (
-        <div class="sub">
-          <span class="mono">{missing.join(' · ')}</span> ·{' '}
-          <a class="link" href={href('/keys')}>
-            {t('envs.access.set_secret')}
-          </a>
-        </div>
-      )}
-    </>
-  )
-}
 
 /** Counted is an icon with a number; the sentence for screen readers says what is counted. */
 function Counted(props: { icon: IconName; n: number; label: string }) {
@@ -191,17 +127,19 @@ function CanDoLine(props: { map: EnvMap; env: Env }) {
   )
 }
 
-function originName(origin: Env['origin']): string {
-  if (origin === 'web') return t('catalog.origin.web')
-  if (origin === 'upload') return t('catalog.origin.upload')
-  return t('catalog.origin.repo')
-}
+/** Open opens the details drawer of an entry. */
+type Open = (kind: 'env' | 'server' | 'database', code: string) => void
 
-function EnvCard(props: { map: EnvMap; env: Env }) {
+function EnvCard(props: { map: EnvMap; env: Env; open: Open }) {
   const { env } = props
   const { servers, databases } = children(props.map, env.code)
   return (
-    <article class="ec" data-tier={env.tier}>
+    <div
+      class="ec click"
+      data-tier={env.tier}
+      role="button"
+      {...clickable(() => props.open('env', env.code))}
+    >
       <div class="ec-n">
         {env.name}
         <span class="mono">{env.code}</span>
@@ -227,11 +165,11 @@ function EnvCard(props: { map: EnvMap; env: Env }) {
         </span>
         <CanDoLine map={props.map} env={env} />
       </div>
-    </article>
+    </div>
   )
 }
 
-function Lanes(props: { map: EnvMap; filter: TierFilter }) {
+function Lanes(props: { map: EnvMap; filter: TierFilter; open: Open }) {
   return (
     <div class="env-lanes">
       {TIERS.filter((tier) => props.filter === 'all' || props.filter === tier).map((tier) => {
@@ -243,7 +181,7 @@ function Lanes(props: { map: EnvMap; filter: TierFilter }) {
               <span class="faint t12">{t('envs.count.envs', { count: envs.length })}</span>
             </div>
             {envs.length > 0 ? (
-              envs.map((e) => <EnvCard key={e.code} map={props.map} env={e} />)
+              envs.map((e) => <EnvCard key={e.code} map={props.map} env={e} open={props.open} />)
             ) : (
               <p class="faint t12 lane-none">{t('envs.lane.none')}</p>
             )}
@@ -298,18 +236,16 @@ function TableCard(props: {
   )
 }
 
-const LOGIN: Record<string, MessageKey> = {
-  'ssh-key': 'envs.login.ssh-key',
-  'ssh-cert': 'envs.login.ssh-cert',
-  password: 'envs.login.password',
-  none: 'envs.login.none',
-}
-
-function Servers(props: { map: EnvMap; filter: TierFilter }) {
+function Servers(props: { map: EnvMap; filter: TierFilter; open: Open }) {
   const rows = props.map.servers
     .filter((s) => inTier(props.filter, s))
     .map((s) => (
-      <tr key={s.code}>
+      <tr
+        key={s.code}
+        class="click"
+        aria-label={t('envs.open', { name: s.name })}
+        {...clickable(() => props.open('server', s.code))}
+      >
         <td>
           <div class="nm">{s.name}</div>
           <div class="sub mono">{s.code}</div>
@@ -356,22 +292,19 @@ function Servers(props: { map: EnvMap; filter: TierFilter }) {
   )
 }
 
-const ENGINE: Record<string, string> = {
-  postgres: 'PostgreSQL',
-  mysql: 'MySQL',
-  sqlite: 'SQLite',
-  redis: 'Redis',
-  mongodb: 'MongoDB',
-}
-
-function Databases(props: { map: EnvMap; filter: TierFilter }) {
+function Databases(props: { map: EnvMap; filter: TierFilter; open: Open }) {
   const rows = props.map.databases
     .filter((d) => inTier(props.filter, d))
     .map((d) => {
       const engine = ENGINE[d.engine] ?? t('envs.engine.other')
       const l = level(d).level
       return (
-        <tr key={d.code}>
+        <tr
+          key={d.code}
+          class="click"
+          aria-label={t('envs.open', { name: d.name })}
+          {...clickable(() => props.open('database', d.code))}
+        >
           <td>
             <div class="nm">{d.name}</div>
             <div class="sub mono">{d.code}</div>
@@ -428,13 +361,56 @@ function Databases(props: { map: EnvMap; filter: TierFilter }) {
 }
 
 export default function Envs() {
+  const { params } = useRoute()
+  const { route } = useLocation()
   const data = useLoad(async () => unwrap(await api.GET('/api/v1/me/envmap')))
   const [tab, setTab] = useState<Tab>('env')
   const [filter, setFilter] = useState<TierFilter>('all')
+  const [dialog, setDialog] = useState<'preview' | 'register' | null>(null)
+  const manager = role.value !== 'member'
 
-  const header = <PageHeader page="envs" title={t('nav.envs')} lead={t('envs.lead')} />
-
+  const open: Open = (kind, code) => route(href(`/envs/${kind}/${encodeURIComponent(code)}`))
+  const close = () => route(href('/envs'))
   const map = data.data
+
+  const registerButton = (label: MessageKey) =>
+    manager && (
+      <button type="button" class="btn primary" onClick={() => setDialog('register')}>
+        <Icon name="plus" />
+        {t(label)}
+      </button>
+    )
+  const header = (
+    <PageHeader
+      page="envs"
+      title={t('nav.envs')}
+      lead={t('envs.lead')}
+      actions={
+        map && !isEmpty(map) ? (
+          <>
+            <button type="button" class="btn" onClick={() => setDialog('preview')}>
+              <Icon name="eye" />
+              {t('envs.preview')}
+            </button>
+            {registerButton('envs.register')}
+          </>
+        ) : undefined
+      }
+    />
+  )
+  const dialogs = (
+    <>
+      {dialog === 'preview' && map && <Preview map={map} onClose={() => setDialog(null)} />}
+      {dialog === 'register' && map && (
+        <Register
+          map={map}
+          onClose={() => setDialog(null)}
+          onRegistered={(code) => route(href(`/manage/resources/${encodeURIComponent(code)}`))}
+        />
+      )}
+    </>
+  )
+
   if (!map) {
     return (
       <>
@@ -451,8 +427,11 @@ export default function Envs() {
       <>
         {header}
         <div class="card">
-          <Empty title={t('envs.empty.title')} why={t('envs.empty.why')} />
+          <Empty title={t('envs.empty.title')} why={t('envs.empty.why')}>
+            {registerButton('envs.register.first')}
+          </Empty>
         </div>
+        {dialogs}
       </>
     )
   }
@@ -495,12 +474,16 @@ export default function Envs() {
         <Seg value={tab} items={tabs} onChange={setTab} lined label={t('envs.tabs')} />
       </div>
       {tab === 'env' ? (
-        <Lanes map={map} filter={filter} />
+        <Lanes map={map} filter={filter} open={open} />
       ) : tab === 'server' ? (
-        <Servers map={map} filter={filter} />
+        <Servers map={map} filter={filter} open={open} />
       ) : (
-        <Databases map={map} filter={filter} />
+        <Databases map={map} filter={filter} open={open} />
       )}
+      {isEntryKind(params.kind) && params.code && (
+        <EnvDrawer map={map} kind={params.kind} code={decodeURIComponent(params.code)} onClose={close} />
+      )}
+      {dialogs}
     </>
   )
 }

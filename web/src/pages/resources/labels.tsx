@@ -92,7 +92,16 @@ export function matchesStatus(r: Resource, f: StatusFilter): boolean {
 }
 
 /** The built-in kinds a resource can be created as in this milestone, in the prototype's order. */
-export const WEB_KINDS: readonly string[] = ['skill', 'mcp', 'workflow', 'agent', 'knowledge']
+export const WEB_KINDS: readonly string[] = [
+  'skill',
+  'mcp',
+  'workflow',
+  'agent',
+  'knowledge',
+  'env',
+  'server',
+  'database',
+]
 
 /** DIRECTORY_KINDS are uploaded as an archive; the other built-in kinds are one document filled in on the web. */
 export const DIRECTORY_KINDS: readonly string[] = ['skill', 'agent', 'workflow']
@@ -110,6 +119,12 @@ export function kindDescription(kind: string): [string, string] {
       return [t('resources.kind_desc.agent'), t('resources.kind_how.agent')]
     case 'knowledge':
       return [t('resources.kind_desc.knowledge'), t('resources.kind_how.knowledge')]
+    case 'env':
+      return [t('resources.kind_desc.env'), t('resources.kind_how.env')]
+    case 'server':
+      return [t('resources.kind_desc.server'), t('resources.kind_how.server')]
+    case 'database':
+      return [t('resources.kind_desc.database'), t('resources.kind_how.database')]
     default:
       return ['', '']
   }

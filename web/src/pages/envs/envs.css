@@ -31,6 +31,27 @@
 
 /* The two tables */
 .ev-nw { white-space: nowrap } .ev-any { overflow-wrap: anywhere }
+.ec.click { cursor: pointer; transition: border-color var(--t-fast) var(--ease) } .ec.click:hover { border-color: var(--line-3) }
+
+/* The details drawer */
+.ev-li { padding: 8px 0 } .ev-li > .kind { flex: none }
+.ev-tool { gap: 8px; padding: 5px 0 }
+.ev-ch + .ev-ch { margin-top: 10px } .ev-ch .list { margin-top: 4px }
+.ev-bul { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.7 }
+
+/* The plan of the delivery preview keeps its columns and scrolls sideways instead */
+.ev-plan pre.code { white-space: pre }
+
+/* The registering form: a row of fields, and the lines of addresses and accounts */
+.ev-row { gap: 10px 12px }
+.ev-line { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) auto; gap: 8px; align-items: start; margin-bottom: 10px }
+.ev-line.acct { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr) auto }
+.ev-rm { margin-top: 26px } .ev-mt { margin-top: 6px }
+
+@media (max-width: 600px) {
+  .ev-line, .ev-line.acct { grid-template-columns: minmax(0, 1fr); gap: 6px; padding-bottom: 10px; border-bottom: 1px solid var(--line) }
+  .ev-rm { margin-top: 0; justify-self: start }
+}
 
 @media (max-width: 760px) {
   .tier-strip { grid-template-columns: repeat(2, minmax(0, 1fr)) } .tier-c:nth-child(3) { border-left: 0 } .tier-c:nth-child(n+3) { border-top: 1px solid var(--line) }

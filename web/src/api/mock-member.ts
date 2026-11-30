@@ -14,7 +14,7 @@
 // Each is remembered for the tab (sessionStorage) until set again; ?scene=normal and ?fail=none reset them.
 
 import type { Schemas } from './client'
-import { envMap } from './mock-envs'
+import { envMap, envResource } from './mock-envs'
 
 export type Who = 'admin' | 'owner' | 'member'
 type Scene = 'normal' | 'fresh' | 'empty'
@@ -1124,7 +1124,12 @@ export function memberMock(): (request: Request, path: string, who: Who) => Prom
     let m: RegExpExecArray | null
     if ((m = /^\/api\/v1\/catalog\/([a-z0-9-]+)$/.exec(path)) && request.method === 'GET') {
       const r = visible(who).find((x) => x.code === m?.[1])
-      if (!r) return problem(404, 'object.not_found')
+      if (!r) {
+        // The environments page reads an environment's, server's or database's file and its channel's.
+        const env = scene === 'empty' ? undefined : envResource(m[1] ?? '', MY_PRODUCTS[who], tr)
+        if (!env) return problem(404, 'object.not_found')
+        return json(200, { ...env, enabled: false, installed_people: 0, my_installs: [] })
+      }
       const it = item(r)
       const files =
         r.kind === 'skill'
