@@ -5,6 +5,7 @@
   "description": "mcp/<code>.yaml: one MCP server, how it is delivered and which tools it offers. A personal secret is written ${secret:NAME}, only in the values of server.env and server.headers, and NAME is defined under secrets in rigdepot.yaml.",
   "type": "object",
   "required": ["meta", "server"],
+  "dependentRequired": { "database": ["env"] },
   "properties": {
     "meta": { "$ref": "../meta.schema.json" },
     "server": {
@@ -49,6 +50,14 @@
         { "if": { "properties": { "type": { "enum": ["http", "sse"] } } }, "then": { "required": ["url"] } }
       ]
     },
+    "env": {
+      "description": "The environment this server reaches, by the code of its envs/<code>.yaml. The single entry point then limits the tools it offers by the environment's tier. Leave it out for a server that does not reach an environment.",
+      "$ref": "../meta.schema.json#/$defs/code"
+    },
+    "database": {
+      "description": "The database this server is the channel to, by the code of its databases/<code>.yaml, which has to belong to env. Requires env.",
+      "$ref": "../meta.schema.json#/$defs/code"
+    },
     "delivery": {
       "description": "native: into the tool's MCP configuration; on-demand: as a skill that calls the server through the command line when it is needed.",
       "enum": ["native", "on-demand"],
@@ -63,7 +72,12 @@
         "properties": {
           "name": { "type": "string", "minLength": 1 },
           "summary": { "type": "string" },
-          "writes": { "description": "The tool changes data.", "type": "boolean" }
+          "writes": { "description": "The tool changes data.", "type": "boolean" },
+          "statement": {
+            "description": "The name of the tool's argument that carries the SQL statement it runs, for a server bound to a database. A tool of such a server with neither writes nor statement is treated as one that writes.",
+            "type": "string",
+            "minLength": 1
+          }
         }
       }
     }

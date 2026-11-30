@@ -1,0 +1,3 @@
+meta: {name: 本人的虚拟机}
+env: my-vm
+host: "::1"

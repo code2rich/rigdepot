@@ -90,6 +90,12 @@
       "type": "string",
       "pattern": "^[A-Z][A-Z0-9_]{1,63}$"
     },
+    "secretValue": {
+      "description": "A field that holds a password, a private key or a token. Write the secret as a reference to a personal secret, ${secret:NAME}, and nothing else: the reference is the whole value, never part of a longer text such as an address. A value without a reference is a literal secret, which the check envcreds refuses.",
+      "type": "string",
+      "if": { "pattern": "\\$\\{secret:" },
+      "then": { "pattern": "^\\$\\{secret:[A-Z][A-Z0-9_]{1,63}\\}$" }
+    },
     "locale": {
       "description": "A BCP 47 language tag, such as \"en\" or \"zh-CN\".",
       "type": "string",

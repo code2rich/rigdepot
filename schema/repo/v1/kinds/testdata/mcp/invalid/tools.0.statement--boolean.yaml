@@ -1,0 +1,7 @@
+# statement 写参数名，不是「是不是 SQL」
+meta: {name: 商城测试库（查询）}
+env: shop-test
+database: shop-test-mysql
+server: { type: stdio, command: npx }
+tools:
+  - { name: query, statement: true }

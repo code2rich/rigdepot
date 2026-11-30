@@ -1,0 +1,5 @@
+# 不加引号的 8.10 会读成 8.1
+meta: {name: 商城测试库}
+env: shop-test
+engine: mysql
+version: 8.0

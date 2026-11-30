@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rigdepot.code2rich.com/schema/repo/v1/kinds/server.schema.json",
+  "title": "Server",
+  "description": "servers/<code>.yaml: one machine, or jump host, an AI may need to look at: where it is, what runs on it, how people log in and which directories are worth reading. A description only: it gives no access to anything. It belongs to an environment and takes its tier from there. A key or password is written ${secret:NAME}, as the whole value, and NAME is defined under secrets in rigdepot.yaml.",
+  "type": "object",
+  "required": ["meta", "env", "host"],
+  "properties": {
+    "meta": { "$ref": "../meta.schema.json" },
+    "env": {
+      "description": "The environment the server belongs to, by the code of its envs/<code>.yaml. The server's tier is the environment's.",
+      "$ref": "../meta.schema.json#/$defs/code"
+    },
+    "host": {
+      "description": "The host name or address, without a scheme, a user name or a port.",
+      "type": "string",
+      "pattern": "^[^\\s/@]+$"
+    },
+    "os": {
+      "description": "The operating system.",
+      "enum": ["linux", "windows", "macos"]
+    },
+    "role": {
+      "description": "What the server does, in a few words.",
+      "type": "string"
+    },
+    "via": {
+      "description": "The jump host to go through, by the code of another server in this repository.",
+      "$ref": "../meta.schema.json#/$defs/code"
+    },
+    "login": {
+      "description": "How people log in. A personal key belongs to each person, so key usually names a personal secret.",
+      "type": "object",
+      "required": ["method"],
+      "properties": {
+        "method": { "enum": ["ssh-key", "ssh-cert", "password", "none"] },
+        "user": { "type": "string", "minLength": 1 },
+        "key": { "$ref": "../meta.schema.json#/$defs/secretValue" },
+        "password": { "$ref": "../meta.schema.json#/$defs/secretValue" }
+      }
+    },
+    "paths": {
+      "description": "The directories worth reading, such as where the logs are, for the AI to read.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["path"],
+        "properties": {
+          "path": { "type": "string", "minLength": 1 },
+          "note": { "type": "string" }
+        }
+      }
+    },
+    "access": {
+      "description": "What an AI may do on the server through Rigdepot, once environment access is turned on (a later version). Left out, the level follows the tier: read for dev and test, none for staging and prod.",
+      "type": "object",
+      "properties": {
+        "level": {
+          "description": "none: nothing; read: only the read-only commands of allow; exec: more commands, each one confirmed by the person. prod stays at none, staging at most read.",
+          "enum": ["none", "read", "exec"]
+        },
+        "allow": {
+          "description": "The read-only commands allowed, by name. Narrows the built-in list (tail, cat, less, grep, ls, ps, df, journalctl and the like); a command the built-in list does not have is refused.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]*$"
+          },
+          "uniqueItems": true
+        }
+      }
+    }
+  }
+}

@@ -29,3 +29,7 @@ secrets:                          # 密钥定义：名字、给人看的说明�
   GITLAB_TOKEN:
     label: GitLab 个人访问令牌
     howto: GitLab → 偏好设置 → 访问令牌，勾选 read_api
+  SHOP_TEST_DB_RO:
+    label: 商城测试库只读口令
+    shared: true                  # 共享凭据：维护人填一次，按授权下发（0.2.0 起认这个字段）
+    howto: 由商城测试环境的维护人在网页上填

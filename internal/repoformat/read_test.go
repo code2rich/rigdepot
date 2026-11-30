@@ -250,6 +250,27 @@ func TestReadChecksTheSecretsAResourceRefersTo(t *testing.T) {
 	}
 }
 
+// A shared credential is a known field of a secret's definition: read, kept, and not reported
+// as a typo. Nothing else about the secret changes.
+func TestReadKnowsSharedSecrets(t *testing.T) {
+	f := fstest.MapFS{
+		brand.RepoConfig: {Data: []byte("schema: 1\nsecrets:\n" +
+			"  SHOP_TEST_DB_RO: {label: Shop test database, shared: true}\n" +
+			"  JIRA_API_TOKEN: {label: Jira}\n")},
+	}
+	repo := read(t, f)
+	if len(repo.Notices) != 0 {
+		t.Errorf("notices %+v; shared is a field of the format", repo.Notices)
+	}
+	got := repo.Config.Secrets
+	if want := (Secret{Label: "Shop test database", Shared: true}); got["SHOP_TEST_DB_RO"] != want {
+		t.Errorf("SHOP_TEST_DB_RO = %+v, want %+v", got["SHOP_TEST_DB_RO"], want)
+	}
+	if want := (Secret{Label: "Jira"}); got["JIRA_API_TOKEN"] != want {
+		t.Errorf("JIRA_API_TOKEN = %+v, want %+v; a secret without shared is personal", got["JIRA_API_TOKEN"], want)
+	}
+}
+
 func TestReadRefusesTheRepositoryWhenTheConfigCannotBeUsed(t *testing.T) {
 	good := brokenRepo()
 	for name, c := range map[string]struct {

@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=https://rigdepot.code2rich.com/schema/repo/v1/kinds/server.schema.json
+meta:
+  name: 商城测试应用服务器
+  summary: 跑 shop-api 和定时任务 shop-job
+  scope: shop
+  maintainers: [xuran]
+
+env: shop-test                   # 必填。属于哪个环境；级别从环境来
+host: app01.shop-test.example.com
+os: linux                        # linux | windows | macos
+role: 应用服务器（shop-api、shop-job）
+via: shop-test-bastion           # 可选。经哪台跳板，另一台服务器的标识
+
+login:
+  method: ssh-key                # ssh-key | ssh-cert | password | none
+  user: deploy
+  key: "${secret:SHOP_TEST_SSH_KEY}"
+
+paths:                           # 常看的目录，给 AI 读
+  - { path: /var/log/shop/, note: 应用日志，按天切分，app.log 是当天的 }
+  - { path: /opt/shop/current/, note: 当前部署的版本，只读 }
+
+access:                          # AI 经 Rigdepot 访问时的档位（阶段 2 起生效）
+  level: read                    # none | read | exec。不写时按级别的默认值
+  allow: [tail, cat, less, grep, ls, ps, df, journalctl]   # 只读档的白名单可以收窄，不能放宽

@@ -1,0 +1,4 @@
+# 一个库的通道必须写它在哪个环境：单一入口按环境的级别管它的工具
+meta: {name: 商城测试库（查询）}
+database: shop-test-mysql
+server: { type: stdio, command: npx, args: ["-y", "@example/mysql-mcp@2.1.0"] }

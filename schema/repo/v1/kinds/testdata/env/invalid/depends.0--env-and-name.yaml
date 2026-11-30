@@ -1,0 +1,5 @@
+# 一条依赖要么是仓库里的环境，要么是仓库外的东西
+meta: {name: 商城测试环境}
+tier: test
+depends:
+  - { env: pay-test, name: 支付测试环境 }

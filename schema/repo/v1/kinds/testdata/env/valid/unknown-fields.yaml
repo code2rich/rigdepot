@@ -1,0 +1,8 @@
+# Written for a newer version, with one team's own extensions: reported, not refused.
+meta:
+  name: Shop staging
+tier: staging
+region: cn-east-1
+x-owner: platform-team
+urls:
+  - { name: Admin, url: https://shop-staging.example.com/admin, sso: true }

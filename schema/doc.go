@@ -19,8 +19,14 @@
 //
 //	repo/v1/rigdepot.schema.json         rigdepot.yaml, the configuration of a resource repository
 //	repo/v1/meta.schema.json             the metadata every resource carries
+//	repo/v1/kinds/<kind>.schema.json     the file of one resource kind (not embedded, see below)
 //	manifest/v1/manifest.schema.json     the local manifest
 //	adapter/v1/profile.schema.json       a tool adapter profile
+//
+// A kind's schema belongs to the kind: the original is builtin/kinds/<kind>/schema.json, which
+// the kind embeds, and "go run ./tools/dev gen" copies it to repo/v1/kinds/ for publishing.
+// FS holds only the four schemas with a constant; a kind's schema refers to the metadata schema
+// by its $id.
 //
 // The directory with the version in its name changes only in compatible ways. An incompatible
 // change gets a new directory, and the old one stays readable for at least one major release.
@@ -28,6 +34,8 @@
 // # Fixtures
 //
 // Every schema has samples next to it, in testdata/<schema>/valid and testdata/<schema>/invalid.
+// So do the kind schemas whose shape is settled here (repo/v1/kinds/testdata/<kind>/): those
+// samples test the schema alone, while a kind's own fixtures test its parser as well.
 // The valid ones must pass. An invalid one is named "<field>--<what is wrong>", with the field
 // written as a path with dots ("stages.1.id--upper-case.yaml"), and must fail at exactly that
 // field. To change a schema, add the sample that shows why first.

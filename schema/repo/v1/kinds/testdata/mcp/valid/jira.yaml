@@ -1,0 +1,15 @@
+# Written before environments existed: nothing changes for it.
+meta:
+  name: Jira
+  summary: 查询和更新 Jira 工单
+  policy: required
+  stages: [requirement, develop]
+server:
+  type: http
+  url: https://jira.example.com/mcp
+  headers:
+    Authorization: "Bearer ${secret:JIRA_API_TOKEN}"
+delivery: on-demand
+tools:
+  - { name: search_issues, summary: 按 JQL 查工单 }
+  - { name: update_issue,  summary: 改工单字段, writes: true }

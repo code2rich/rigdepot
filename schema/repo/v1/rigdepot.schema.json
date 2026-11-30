@@ -80,7 +80,7 @@
       }
     },
     "secrets": {
-      "description": "The personal secrets resources may refer to, by name. Only definitions live here: what the secret is and where to get one. The value of a secret is never written into a repository.",
+      "description": "The secrets resources may refer to, by name: personal ones, and shared credentials marked shared. Only definitions live here: what the secret is and where to get one. The value of a secret is never written into a repository.",
       "type": "object",
       "propertyNames": { "$ref": "meta.schema.json#/$defs/secretName" },
       "additionalProperties": {
@@ -94,6 +94,10 @@
           "howto": {
             "description": "Where and how a person gets one.",
             "type": "string"
+          },
+          "shared": {
+            "description": "true: a shared credential, such as the read-only account of a test database, whose value a maintainer enters once and that reaches only the people granted access to the environment, server or database using it. It may be used only by environments, servers, databases and MCP servers bound to an environment. Left out or false: a personal secret every person enters for themselves. Accepted from version 0.2.0; delivery by grant comes with environment access in a later version.",
+            "type": "boolean"
           }
         }
       }

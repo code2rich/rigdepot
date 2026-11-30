@@ -1,0 +1,5 @@
+meta: {name: 商城测试环境}
+tier: test
+rules:
+  - 测试数据一律以 e2e- 开头
+  - ""

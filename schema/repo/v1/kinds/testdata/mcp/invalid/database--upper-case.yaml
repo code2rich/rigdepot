@@ -1,0 +1,4 @@
+meta: {name: 商城测试库（查询）}
+env: shop-test
+database: SHOP_TEST_MYSQL
+server: { type: stdio, command: npx }

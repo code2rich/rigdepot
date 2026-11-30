@@ -1,0 +1,8 @@
+# Written for a newer version, with one team's own extensions: reported, not refused.
+meta: {name: Shop test database}
+env: shop-test
+database: shop-test-pg
+gate: strict
+server: { type: stdio, command: npx, args: ["-y", "@example/postgres-mcp@0.9.0"] }
+tools:
+  - { name: query, statement: sql, params: [sql, limit] }

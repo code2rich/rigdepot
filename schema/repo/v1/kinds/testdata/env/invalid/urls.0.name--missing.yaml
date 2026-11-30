@@ -1,0 +1,4 @@
+meta: {name: 商城测试环境}
+tier: test
+urls:
+  - { url: https://shop-test.example.com/admin }

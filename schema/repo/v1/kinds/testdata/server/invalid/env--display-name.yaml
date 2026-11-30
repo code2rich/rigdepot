@@ -1,0 +1,3 @@
+meta: {name: 商城测试应用服务器}
+env: 商城测试环境
+host: app01.shop-test.example.com

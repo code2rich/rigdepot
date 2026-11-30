@@ -1,0 +1,6 @@
+# Bound to an environment without being a database's channel.
+meta: {name: 商城测试日志}
+env: shop-test
+server: { type: http, url: https://logs.shop-test.example.com/mcp }
+tools:
+  - { name: search, summary: 按关键字查日志, writes: false }

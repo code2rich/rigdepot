@@ -1,0 +1,4 @@
+# 主机名不带协议，登录方式写在 login 里
+meta: {name: 商城测试应用服务器}
+env: shop-test
+host: ssh://app01.shop-test.example.com

@@ -33,15 +33,49 @@ func TestMain(m *testing.M) { testenv.Main(m) }
 // all lists every schema this package publishes.
 var all = []string{Repo, Meta, Manifest, Profile}
 
+// kindDir is where tools/dev gen collects the schemas of the built-in resource kinds for
+// publishing. Each kind embeds its own original (builtin/kinds/<kind>/schema.json), so these
+// copies are not embedded here; they are read from disk.
+const kindDir = "repo/v1/kinds"
+
+// kinds lists the kind schemas whose shape is pinned by samples in this package, under
+// repo/v1/kinds/testdata/<kind>/. A kind's own fixtures (builtin/kinds/<kind>/testdata) test
+// its parser as well; these test the schema alone, so that the shape is settled before the
+// parser exists.
+var kinds = []string{
+	kindDir + "/env.schema.json",
+	kindDir + "/server.schema.json",
+	kindDir + "/database.schema.json",
+	kindDir + "/mcp.schema.json",
+}
+
+// kindSchemas returns every published kind schema.
+func kindSchemas(t *testing.T) []string {
+	t.Helper()
+	found, err := fs.Glob(os.DirFS("."), kindDir+"/*.schema.json")
+	if err != nil || len(found) == 0 {
+		t.Fatalf("no kind schemas under %s: %v", kindDir, err)
+	}
+	return found
+}
+
+// source returns where a schema is read from: the embedded files, or the disk for a kind's.
+func source(name string) fs.FS {
+	if strings.HasPrefix(name, kindDir+"/") {
+		return os.DirFS(".")
+	}
+	return FS()
+}
+
 // draft is the dialect every schema is written in.
 const draft = "https://json-schema.org/draft/2020-12/schema"
 
 // readSchema returns a schema as the generic JSON value it is.
 func readSchema(t *testing.T, name string) map[string]any {
 	t.Helper()
-	data, err := fs.ReadFile(FS(), name)
+	data, err := fs.ReadFile(source(name), name)
 	if err != nil {
-		t.Fatalf("%s is not embedded: %v", name, err)
+		t.Fatalf("%s cannot be read: %v", name, err)
 	}
 	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(data))
 	if err != nil {
@@ -60,7 +94,11 @@ func compile(t *testing.T, name string) *jsonschema.Schema {
 	t.Helper()
 	c := jsonschema.NewCompiler()
 	var id string
-	for _, n := range all {
+	register := all
+	if !slices.Contains(all, name) {
+		register = append(slices.Clone(all), name)
+	}
+	for _, n := range register {
 		doc := readSchema(t, n)
 		url, _ := doc["$id"].(string)
 		if url == "" {
@@ -92,12 +130,14 @@ func TestEverySchemaIsPublishedUnderOneBaseAddress(t *testing.T) {
 		t.Fatal(err)
 	}
 	var base string
-	for _, name := range all {
-		if !embedded[name] {
-			t.Errorf("%s is listed but not embedded", name)
-			continue
+	for _, name := range append(slices.Clone(all), kindSchemas(t)...) {
+		if slices.Contains(all, name) {
+			if !embedded[name] {
+				t.Errorf("%s is listed but not embedded", name)
+				continue
+			}
+			delete(embedded, name)
 		}
-		delete(embedded, name)
 		doc := readSchema(t, name)
 		if got := doc["$schema"]; got != draft {
 			t.Errorf("%s: $schema is %v, want %s", name, got, draft)
@@ -146,7 +186,7 @@ func TestNoSchemaForbidsUnknownFields(t *testing.T) {
 			}
 		}
 	}
-	for _, name := range all {
+	for _, name := range append(slices.Clone(all), kindSchemas(t)...) {
 		walk(name, "#", readSchema(t, name))
 	}
 }
@@ -281,7 +321,9 @@ func (p problem) names(field []string) bool {
 		// The validator does not report where the object with the refused name is, so the
 		// name alone has to identify it.
 		return k.Property == last
-	case *kind.AnyOf:
+	case *kind.DependentRequired:
+		return slices.Equal(p.at, parent) && slices.Contains(k.Missing, last)
+	case *kind.AnyOf, *kind.OneOf:
 		return slices.Equal(p.at, field)
 	}
 	return p.leaf && slices.Equal(p.at, field)
@@ -302,7 +344,7 @@ func (p problem) belongsTo(field []string) bool {
 }
 
 func TestFixtures(t *testing.T) {
-	for _, name := range all {
+	for _, name := range append(slices.Clone(all), kinds...) {
 		t.Run(name, func(t *testing.T) {
 			sch := compile(t, name)
 			dir := fixtureDir(name)
@@ -425,6 +467,12 @@ func TestSchemasAgreeWithTheGoTypes(t *testing.T) {
 	}
 	if got := dig(t, meta, "$defs", "secretName", "pattern"); got != resource.SecretNamePattern {
 		t.Errorf("secret name pattern: schema %q, resource.SecretNamePattern %q", got, resource.SecretNamePattern)
+	}
+	// A field that holds a secret takes exactly one reference, ${secret:NAME}, with a well-formed
+	// NAME.
+	name := strings.TrimSuffix(strings.TrimPrefix(resource.SecretNamePattern, "^"), "$")
+	if got, want := dig(t, meta, "$defs", "secretValue", "then", "pattern"), `^\$\{secret:`+name+`\}$`; got != want {
+		t.Errorf("secret reference: schema %q, want %q from resource.SecretNamePattern", got, want)
 	}
 	for _, at := range [][]string{{"properties", "resource"}} {
 		entry := dig(t, manifest, "$defs", "entry").(map[string]any)

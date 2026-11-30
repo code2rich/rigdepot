@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rigdepot.code2rich.com/schema/repo/v1/kinds/database.schema.json",
+  "title": "Database",
+  "description": "databases/<code>.yaml: one database an AI may need to query: its engine, address and name, its accounts and a few notes on its tables. A description only: it gives no access to anything; an MCP server that names it in database is the channel. It belongs to an environment and takes its tier from there. A password is written ${secret:NAME}, as the whole value, and NAME is defined under secrets in rigdepot.yaml.",
+  "type": "object",
+  "required": ["meta", "env", "engine"],
+  "properties": {
+    "meta": { "$ref": "../meta.schema.json" },
+    "env": {
+      "description": "The environment the database belongs to, by the code of its envs/<code>.yaml. The database's tier is the environment's.",
+      "$ref": "../meta.schema.json#/$defs/code"
+    },
+    "engine": {
+      "description": "The database engine. Only postgres and mysql can be given an access level above none: their statements can be classified as reading or writing.",
+      "enum": ["postgres", "mysql", "sqlite", "redis", "mongodb", "other"]
+    },
+    "version": {
+      "description": "The engine's version, as text: \"8.0\", not 8.0.",
+      "type": "string",
+      "minLength": 1
+    },
+    "host": {
+      "description": "The host name or address, without a scheme, a user name or a port.",
+      "type": "string",
+      "pattern": "^[^\\s/@]+$"
+    },
+    "port": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535
+    },
+    "database": {
+      "description": "The name of the database (or schema) on the server.",
+      "type": "string",
+      "minLength": 1
+    },
+    "via": {
+      "description": "The jump host to go through, by the code of a server in this repository.",
+      "$ref": "../meta.schema.json#/$defs/code"
+    },
+    "accounts": {
+      "description": "The accounts of the database. read is the one an AI uses; write is listed so people know it exists, with ai: false.",
+      "type": "object",
+      "properties": {
+        "read": { "$ref": "#/$defs/account" },
+        "write": { "$ref": "#/$defs/account" }
+      }
+    },
+    "notes": {
+      "description": "A few sentences on the tables, for the AI to read: how they are split, the units of amounts, how deletion is marked.",
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "access": {
+      "description": "What an AI may do in the database through Rigdepot, once environment access is turned on (a later version). Left out, the level follows the tier: read for dev and test, none for staging and prod, and none for an engine other than postgres and mysql.",
+      "type": "object",
+      "properties": {
+        "level": {
+          "description": "none: nothing; read: one read-only statement at a time; write: statements that change data, each one confirmed by the person. prod stays at none, staging at most read.",
+          "enum": ["none", "read", "write"]
+        },
+        "max_rows": {
+          "description": "The most rows one query returns; the rest is cut off.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "timeout": {
+          "description": "How long one statement may run before it is cancelled, such as 30s or 2m.",
+          "type": "string",
+          "pattern": "^[1-9][0-9]*(ms|s|m|h)$"
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": ["engine"],
+        "not": { "properties": { "engine": { "enum": ["postgres", "mysql"] } } }
+      },
+      "then": {
+        "properties": { "access": { "properties": { "level": { "const": "none" } } } }
+      }
+    }
+  ],
+  "$defs": {
+    "account": {
+      "type": "object",
+      "required": ["user"],
+      "properties": {
+        "user": { "type": "string", "minLength": 1 },
+        "password": { "$ref": "../meta.schema.json#/$defs/secretValue" },
+        "ai": {
+          "description": "false: the AI never uses this account. A write account without it is reported by the check envtier.",
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

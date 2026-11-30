@@ -36,8 +36,8 @@ type Config struct {
 	Defaults Defaults `json:"defaults,omitzero"`
 	// Products lists the product codes the repository uses as scopes.
 	Products []Product `json:"products,omitempty"`
-	// Secrets defines the personal secrets resources may refer to, by name. Values are never in
-	// a repository.
+	// Secrets defines the secrets resources may refer to, by name: personal ones and shared
+	// credentials. Values are never in a repository.
 	Secrets map[string]Secret `json:"secrets,omitempty"`
 }
 
@@ -61,10 +61,15 @@ type Product struct {
 	Name string `json:"name,omitempty"`
 }
 
-// Secret is the definition of a personal secret: what it is and where a person gets one.
+// Secret is the definition of a secret: what it is and where a person gets one.
 type Secret struct {
 	Label string `json:"label,omitempty"`
 	Howto string `json:"howto,omitempty"`
+	// Shared marks a shared credential, such as a test database's read-only account: a
+	// maintainer enters the value once and it reaches the people granted access, instead of
+	// every person entering their own. It is read and kept, and nothing acts on it yet: until
+	// environment access exists a shared secret is filled in like a personal one.
+	Shared bool `json:"shared,omitempty"`
 }
 
 // Stage returns the stage with the given identifier.

@@ -1,0 +1,4 @@
+# Production can be described: the map tells the AI "this is production, never connect".
+meta:
+  name: 商城生产
+tier: prod

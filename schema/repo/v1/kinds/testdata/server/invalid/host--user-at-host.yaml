@@ -1,0 +1,4 @@
+# 用户名写在 login.user
+meta: {name: 商城测试应用服务器}
+env: shop-test
+host: deploy@app01.shop-test.example.com

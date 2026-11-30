@@ -1,0 +1,36 @@
+# yaml-language-server: $schema=https://rigdepot.code2rich.com/schema/repo/v1/kinds/env.schema.json
+meta:
+  name: 商城测试环境
+  summary: 商城的集成测试环境，每天 02:00 从主干自动部署
+  scope: shop
+  policy: recommended            # 决定它在不在你的环境地图里；和能不能访问无关
+  stages: [develop, test, ops]
+  maintainers: [xuran]
+
+tier: test                       # 必填。dev | test | staging | prod
+
+urls:                            # 入口地址，给人和 AI 看
+  - { name: 运营后台, url: https://shop-test.example.com/admin }
+  - { name: 买家端,   url: https://shop-test.example.com/ }
+  - { name: 接口文档, url: https://shop-test.example.com/api/docs, note: 需要先登录运营后台 }
+
+accounts:                        # 共用的测试账号。只能登记共用账号，个人账号不能登记
+  - name: 运营管理员
+    user: ops-admin
+    password: "${secret:SHOP_TEST_OPS_PASSWORD}"   # 只能是整值引用
+  - name: 普通买家
+    user: buyer-01
+    password: "${secret:SHOP_TEST_BUYER_PASSWORD}"
+  - name: 只读访客
+    user: guest                  # 没有口令的账号也可以登记
+    note: 单点登录，用自己的工号
+
+depends:                         # 这个环境依赖什么，给 AI 排查时读
+  - { env: pay-test, note: 下单走支付测试环境 }
+  - { name: 短信网关沙箱, url: https://sms-sandbox.example.com, note: 验证码固定 000000 }
+  - { name: 物流公司的联调环境 }
+
+rules:                           # 给 AI 的规矩，原样进环境地图
+  - 测试数据一律以 e2e- 开头，用完自己清理
+  - 每天 02:00–02:10 重新部署，期间不可用，别把这段时间的报错当缺陷
+  - 不要在服务器上手改文件，改动走流水线 merge-to-deploy

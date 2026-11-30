@@ -1,0 +1,4 @@
+meta: {name: 商城测试环境}
+tier: test
+accounts:
+  ops-admin: "${secret:SHOP_TEST_OPS_PASSWORD}"

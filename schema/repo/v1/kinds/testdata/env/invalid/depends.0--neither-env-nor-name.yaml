@@ -1,0 +1,4 @@
+meta: {name: 商城测试环境}
+tier: test
+depends:
+  - { note: 下单走支付测试环境 }
