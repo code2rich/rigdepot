@@ -2282,7 +2282,7 @@ type FieldError struct {
 	Code   string  `json:"code"`
 	Detail *string `json:"detail,omitempty"`
 
-	// Field Where in the request: a JSON path into the body (`meta.stages[1]`), or a parameter name.
+	// Field Where in the request: a JSON path into the body (`meta.stages[1]`), or a parameter name. For a resource's content (a draft's `definition`, an uploaded archive) it is where in the resource: in the document of a single-file kind the path in it (`env`, `via`, `depends[0].env`) or the file's name when the whole document is at fault; in a directory the file, with the path in it after `#` (`agent.yaml#binds[1]`), or `.` for the directory as a whole. A reference to something not published (`undefined-ref`) points at where the code is written.
 	Field string `json:"field"`
 }
 

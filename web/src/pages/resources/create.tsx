@@ -17,7 +17,7 @@ import { Drawer } from '../../ui/overlay'
 import { Fail } from '../../ui/fail'
 import { toast } from '../../ui/toast'
 import { parseDefinition, putDocument, templateFor, tooBig, uploadBundle } from './content'
-import { refusalKnown } from './refusal'
+import { refusalKnown, refusalProblems } from './refusal'
 import { BasicFields, DeliveryFields, type Settings } from './fields'
 import { DIRECTORY_KINDS, WEB_KINDS, kindDescription } from './labels'
 import { EnvFields, envTier, useEnvContext } from '../envs/register-dialog'
@@ -424,7 +424,13 @@ function NewEnvDocument(props: {
       <div class="sect-t" style={{ margin: '8px 0 0' }}>
         {t('resources.document.env')}
       </div>
-      <EnvFields form={whole} onChange={setEnv} ctx={ctx} problems={tried ? wrong : {}} idPrefix="ne" />
+      <EnvFields
+        form={whole}
+        onChange={setEnv}
+        ctx={ctx}
+        problems={{ ...(tried ? wrong : {}), ...refusalProblems(error) }}
+        idPrefix="ne"
+      />
       <div class="callout info">
         <span>{t('envs.reg.callout')}</span>
       </div>

@@ -45,36 +45,41 @@ func plaintextCredential(kindID string, f Finding) bool {
 // repository reader checks one against the rest of its repository (repoformat, checkRefs): every
 // code it refers to is a published resource other than itself, and an MCP server's env is an
 // environment and its database a database of that environment. It returns one field error per
-// problem, with the reader's code for them (undefined-ref).
+// problem, with the reader's code for them (undefined-ref, repoformat.CodeUndefinedRef) and, as
+// the field, where the resource names the code ("env", "depends[0].env", "via"; see fields.go).
 func refIssues(c candidate, peers extcheck.Peers) []FieldError {
 	byCode := make(map[string]extcheck.Peer, len(peers))
 	for _, p := range peers {
 		byCode[p.Ref.Code] = p
 	}
+	where := refPaths(c.Resource)
 	var out []FieldError
-	bad := func(format string, args ...any) {
-		out = append(out, FieldError{Code: repoformat.CodeUndefinedRef, Detail: fmt.Sprintf(format, args...)})
+	bad := func(field, format string, args ...any) {
+		if field == "" {
+			field = fieldAt(c.Resource.Kind.Layout(), c.Ref.Code, "", "")
+		}
+		out = append(out, FieldError{Field: field, Code: repoformat.CodeUndefinedRef, Detail: fmt.Sprintf(format, args...)})
 	}
 	for _, code := range c.Meta.References {
 		if code == c.Ref.Code {
-			bad("refers to itself (%q)", code)
+			bad(where[code], "refers to itself (%q)", code)
 		} else if _, ok := byCode[code]; !ok {
-			bad("refers to %q, which is not a published resource", code)
+			bad(where[code], "refers to %q, which is not a published resource", code)
 		}
 	}
 	if len(out) > 0 {
 		return out
 	}
 	if env, ok := byCode[c.Meta.Env]; ok && env.Ref.Kind != resource.KindEnv {
-		bad("env: %q is not an environment but of kind %s", c.Meta.Env, env.Ref.Kind)
+		bad("env", "env: %q is not an environment but of kind %s", c.Meta.Env, env.Ref.Kind)
 	}
 	db, ok := byCode[c.Meta.Database]
 	switch {
 	case !ok:
 	case db.Ref.Kind != resource.KindDatabase:
-		bad("database: %q is not a database but of kind %s", c.Meta.Database, db.Ref.Kind)
+		bad("database", "database: %q is not a database but of kind %s", c.Meta.Database, db.Ref.Kind)
 	case db.Map != nil && db.Map.Database != nil && db.Map.Database.Env != c.Meta.Env:
-		bad("database: %q belongs to the environment %q, not to %q, the server's env", c.Meta.Database, db.Map.Database.Env, c.Meta.Env)
+		bad("database", "database: %q belongs to the environment %q, not to %q, the server's env", c.Meta.Database, db.Map.Database.Env, c.Meta.Env)
 	}
 	return out
 }

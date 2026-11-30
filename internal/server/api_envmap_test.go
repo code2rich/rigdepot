@@ -155,3 +155,38 @@ func TestMyEnvMapGivesNoWayIntoStagingOrProduction(t *testing.T) {
 		t.Errorf("%d entries, want 12", seen)
 	}
 }
+
+// A reference to nothing published is refused as request.invalid with one undefined-ref per
+// problem, and each says where the resource names the code: the contract requires a field, and
+// the console marks the form item with it.
+func TestUndefinedReferenceSaysWhere(t *testing.T) {
+	f := newCatalogAPI(t)
+	f.register("here", "env", map[string]any{"name": "Here"}, map[string]any{"tier": "test"})
+	refused := func(code, kind string, def map[string]any) []httpapi.FieldError {
+		t.Helper()
+		rec := f.call("PUT", "/api/v1/resources/"+code+"/draft", testAdmin, jsonBody(map[string]any{"kind": kind,
+			"meta": map[string]any{"name": code, "when": "Always"}, "definition": def}), nil, http.StatusBadRequest)
+		p := decode[httpapi.Problem](t, rec)
+		if p.Code != "request.invalid" || p.Errors == nil {
+			t.Fatalf("%s: %s", code, rec.Body)
+		}
+		return *p.Errors
+	}
+	for _, c := range []struct {
+		code, kind string
+		def        map[string]any
+		field      string
+	}{
+		{"there-app", "server", map[string]any{"env": "nowhere", "host": "app.example.com"}, "env"},
+		{"loop", "server", map[string]any{"env": "here", "host": "app.example.com", "via": "loop"}, "via"},
+		{"far", "env", map[string]any{"tier": "test", "depends": []any{
+			map[string]any{"name": "SMS sandbox", "url": "https://sms.example.com"}, map[string]any{"env": "nowhere"}}}, "depends[1].env"},
+		{"here-db", "mcp", map[string]any{"env": "here", "database": "here", "server": map[string]any{"type": "stdio", "command": "db-mcp"}}, "database"},
+		{"here-db", "mcp", map[string]any{"env": "here", "database": "gone", "server": map[string]any{"type": "stdio", "command": "db-mcp"}}, "database"},
+	} {
+		errs := refused(c.code, c.kind, c.def)
+		if len(errs) != 1 || errs[0].Code != "undefined-ref" || errs[0].Field != c.field {
+			t.Errorf("%s %s: %+v, want one undefined-ref at %q", c.kind, c.code, errs, c.field)
+		}
+	}
+}

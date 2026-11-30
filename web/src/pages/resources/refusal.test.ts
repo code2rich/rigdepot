@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { ApiError, type Schemas } from '../../api/client'
-import { UNDEFINED_REF, refusal, refusalKnown } from './refusal'
+import { UNDEFINED_REF, refusal, refusalKnown, refusalProblems } from './refusal'
 
 // The server's code for a reference to nothing published: the repository reader's, repoformat.CodeUndefinedRef.
 const goConfig = Object.values(
@@ -48,9 +48,17 @@ describe('refusal', () => {
     const err = problem({
       code: 'request.invalid',
       errors: [
-        { field: '', code: 'undefined-ref', detail: 'refers to "shop-x", which is not a published resource' },
+        {
+          field: 'env',
+          code: 'undefined-ref',
+          detail: 'refers to "shop-x", which is not a published resource',
+        },
         { field: 'meta.name', code: 'required' },
-        { field: '', code: 'undefined-ref', detail: 'database: "shop-y" is not a database but of kind env' },
+        {
+          field: 'database',
+          code: 'undefined-ref',
+          detail: 'database: "shop-y" is not a database but of kind env',
+        },
       ],
     })
     expect(refusal(err)).toEqual({
@@ -75,5 +83,28 @@ describe('refusal', () => {
   it('gives <Fail> a text for exactly the refused code', () => {
     const known = refusalKnown(problem({ code: 'resource.personal_env_not_dev', params: { tier: 'test' } }))
     expect(Object.keys(known)).toEqual(['resource.personal_env_not_dev'])
+  })
+})
+
+describe('refusalProblems', () => {
+  it("marks the register form's items the server points at", () => {
+    const err = problem({
+      code: 'request.invalid',
+      errors: [
+        { field: 'via', code: 'undefined-ref', detail: 'refers to itself ("x")' },
+        { field: 'depends[0].env', code: 'undefined-ref', detail: 'refers to "y"' },
+        { field: 'env', code: 'required' },
+      ],
+    })
+    expect(refusalProblems(err)).toEqual({ via: 'envs.reg.err.unpublished' })
+    expect(
+      refusalProblems(
+        problem({ code: 'request.invalid', errors: [{ field: 'env', code: 'undefined-ref' }] }),
+      ),
+    ).toEqual({ env: 'envs.reg.err.unpublished' })
+    expect(
+      refusalProblems(problem({ code: 'resource.personal_env_not_dev', params: { tier: 'test' } })),
+    ).toEqual({})
+    expect(refusalProblems(null)).toEqual({})
   })
 })

@@ -535,6 +535,7 @@
   "envs.reg.err.name": "Enter a name.",
   "envs.reg.err.port": "A port from 1 to 65535.",
   "envs.reg.err.secret": "A secret name: capital letters, digits and underscores, starting with a letter. Never the password itself.",
+  "envs.reg.err.unpublished": "Not published yet, or not of this kind: publish it first or pick another.",
   "envs.reg.err.url": "An http or https address.",
   "envs.reg.err.url_name": "Say what this address is.",
   "envs.reg.err.url_userinfo": "No user name or password in the address; add a shared account instead.",

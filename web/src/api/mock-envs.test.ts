@@ -114,6 +114,22 @@ describe('draftRefusal, as the server refuses a document that came alone', () =>
     expect(draftRefusal('x-app', 'server', 'org', { env: 'web-env' }, () => 'env')).toBe(undefined)
   })
 
+  it('says where the document names each code, as the server does', () => {
+    const fields = (r: ReturnType<typeof draftRefusal>) => (r?.errors ?? []).map((e) => e.field)
+    expect(fields(draftRefusal('x-app', 'server', 'org', { env: 'nowhere' }, none))).toEqual(['env'])
+    expect(fields(draftRefusal('x-app', 'server', 'org', { env: 'shop-test', via: 'x-app' }, none))).toEqual([
+      'via',
+    ])
+    expect(
+      fields(
+        draftRefusal('x', 'env', 'org', { tier: 'test', depends: [{ name: 'SMS' }, { env: 'gone' }] }, none),
+      ),
+    ).toEqual(['depends[1].env'])
+    expect(
+      fields(draftRefusal('x-db', 'mcp', 'org', { env: 'shop-test', database: 'shop-test-app01' }, none)),
+    ).toEqual(['database'])
+  })
+
   it('keeps the "me" scope to dev environments, with the tier and the environment', () => {
     expect(draftRefusal('my-vm', 'env', 'me', { tier: 'dev' }, none)).toBe(undefined)
     expect(draftRefusal('my-vm', 'env', 'me', { tier: 'test' }, none)).toMatchObject({

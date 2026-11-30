@@ -9,11 +9,14 @@
 //     does not belong to, an environment of tier dev. tier is empty when env is not a published environment.
 //   - 400 request.invalid whose errors[] have the code undefined-ref: it refers to something that is not
 //     published, is itself, or is of the wrong kind. Each such error's detail says which; it is the server's
-//     English, so it is shown as it is, after the console's own sentence.
+//     English, so it is shown as it is, after the console's own sentence. Its field says where the resource
+//     names the code (env, via, depends[0].env, database …); refusalProblems marks the register form's
+//     item for it.
 
 import { ApiError, type Schemas } from '../../api/client'
 import { t, type MessageKey } from '../../i18n'
 import type { Known } from '../../ui/fail'
+import type { Problems } from '../envs/register'
 import { TIERS, type Tier } from '../envs/tiers'
 
 /** The reference errors' code, the repository reader's (repoformat.CodeUndefinedRef). */
@@ -63,4 +66,20 @@ export function refusalKnown(err: unknown): Known {
   const params = { ...r.params }
   if (params.tier !== undefined) params.tier = isTier(params.tier) ? t(TIER_NAME[params.tier]) : params.tier
   return { [r.code]: t(r.key, params) }
+}
+
+/** The register form's items a reference can be in, by the server's field (FieldError.field). */
+const FORM_ITEMS: readonly string[] = ['env', 'via']
+
+/**
+ * refusalProblems marks the items of the register form (envs/register-dialog.tsx EnvFields) that hold a
+ * reference the server found to nothing published, for problems={…}; empty for any other failure.
+ */
+export function refusalProblems(err: unknown): Problems {
+  if (!(err instanceof ApiError) || err.code !== 'request.invalid') return {}
+  const out: Problems = {}
+  for (const e of err.problem?.errors ?? []) {
+    if (e.code === UNDEFINED_REF && FORM_ITEMS.includes(e.field)) out[e.field] = 'envs.reg.err.unpublished'
+  }
+  return out
 }

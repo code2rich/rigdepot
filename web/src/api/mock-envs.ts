@@ -689,32 +689,41 @@ export function draftRefusal(
           : DBS.some((d) => d.channel?.[0] === c)
             ? 'mcp'
             : kindOf(c)
-  const refs: string[] = []
+  // Where the document names each code (FieldError.field), as the server says it: env, via,
+  // depends[0].env, database.
+  const refs: [field: string, code: string][] = []
   if (kind === 'env' && Array.isArray(def.depends)) {
-    for (const d of def.depends as unknown[]) {
+    ;(def.depends as unknown[]).forEach((d, i) => {
       const env = str((d as Record<string, unknown> | null)?.env)
-      if (env) refs.push(env)
-    }
+      if (env) refs.push([`depends[${i}].env`, env])
+    })
   }
-  if (kind === 'server' || kind === 'database' || kind === 'mcp') refs.push(str(def.env))
-  if (kind === 'server' || kind === 'database') refs.push(str(def.via))
-  if (kind === 'mcp') refs.push(str(def.database))
+  if (kind === 'server' || kind === 'database' || kind === 'mcp') refs.push(['env', str(def.env)])
+  if (kind === 'server' || kind === 'database') refs.push(['via', str(def.via)])
+  if (kind === 'mcp') refs.push(['database', str(def.database)])
   const errors: Schemas['FieldError'][] = []
-  const bad = (detail: string) => errors.push({ field: '', code: 'undefined-ref', detail })
-  for (const ref of [...new Set(refs.filter(Boolean))]) {
-    if (ref === code) bad(`refers to itself ("${ref}")`)
-    else if (!published(ref)) bad(`refers to "${ref}", which is not a published resource`)
+  const bad = (field: string, detail: string) => errors.push({ field, code: 'undefined-ref', detail })
+  const seen = new Set<string>()
+  for (const [field, ref] of refs) {
+    if (!ref || seen.has(ref)) continue
+    seen.add(ref)
+    if (ref === code) bad(field, `refers to itself ("${ref}")`)
+    else if (!published(ref)) bad(field, `refers to "${ref}", which is not a published resource`)
   }
   if (errors.length === 0 && kind === 'mcp') {
     const env = str(def.env)
     const db = str(def.database)
     const envKind = env ? published(env) : undefined
-    if (envKind && envKind !== 'env') bad(`env: "${env}" is not an environment but of kind ${envKind}`)
+    if (envKind && envKind !== 'env') bad('env', `env: "${env}" is not an environment but of kind ${envKind}`)
     const dbKind = db ? published(db) : undefined
     const dbEnv = DBS.find((d) => d.code === db)?.env
-    if (dbKind && dbKind !== 'database') bad(`database: "${db}" is not a database but of kind ${dbKind}`)
+    if (dbKind && dbKind !== 'database')
+      bad('database', `database: "${db}" is not a database but of kind ${dbKind}`)
     else if (dbEnv !== undefined && dbEnv !== env)
-      bad(`database: "${db}" belongs to the environment "${dbEnv}", not to "${env}", the server's env`)
+      bad(
+        'database',
+        `database: "${db}" belongs to the environment "${dbEnv}", not to "${env}", the server's env`,
+      )
   }
   if (errors.length > 0) return { code: 'request.invalid', detail: 'The request has invalid fields.', errors }
   if (scope !== 'me' || !['env', 'server', 'database'].includes(kind)) return undefined

@@ -535,6 +535,7 @@
   "envs.reg.err.name": "填名称。",
   "envs.reg.err.port": "端口是 1 到 65535。",
   "envs.reg.err.secret": "密钥名：大写字母、数字和下划线，以字母开头。不是口令本身。",
+  "envs.reg.err.unpublished": "还没发布，或者类型不对：先发布它，或者换一个。",
   "envs.reg.err.url": "以 http 或 https 开头的地址。",
   "envs.reg.err.url_name": "写明这是什么地址。",
   "envs.reg.err.url_userinfo": "地址里不能带用户名和口令；改成登记一个共用账号。",

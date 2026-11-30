@@ -602,6 +602,7 @@ export type MessageKey =
   | "envs.reg.err.name"
   | "envs.reg.err.port"
   | "envs.reg.err.secret"
+  | "envs.reg.err.unpublished"
   | "envs.reg.err.url"
   | "envs.reg.err.url_name"
   | "envs.reg.err.url_userinfo"

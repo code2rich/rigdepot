@@ -628,7 +628,7 @@ func (s *Service) single(ctx context.Context, k kind.Kind, code string, es []ent
 		if is.Code == repoformat.CodeUnsafePath {
 			e.Code, e.Params = ErrUnsafePath.Code, map[string]any{"rule": is.Field}
 		}
-		e.Fields = append(e.Fields, FieldError{Field: relPath(is.File, want), Code: is.Code, Detail: is.Message})
+		e.Fields = append(e.Fields, FieldError{Field: fieldAt(k.Layout(), code, relPath(is.File, want), is.Field), Code: is.Code, Detail: is.Message})
 	}
 	return candidate{}, e
 }

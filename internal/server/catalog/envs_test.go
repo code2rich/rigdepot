@@ -148,6 +148,12 @@ func TestARegistrationRefersToPublishedResources(t *testing.T) {
 	if _, err := f.svc.PutDefinition(ctx, f.as("admin"), "ship", "workflow", resource.Meta{Name: "Ship", When: "Shipping"}, wf, nil); err != nil {
 		t.Errorf("a workflow using a published skill: %v", err)
 	}
+	wf = map[string]any{"steps": []any{map[string]any{"use": "unit-testing"}, map[string]any{"use": "release-notes"}}}
+	_, err = f.svc.PutDefinition(ctx, f.as("admin"), "ship", "workflow", resource.Meta{Name: "Ship", When: "Shipping"}, wf, nil)
+	var e *catalog.Error
+	if !errors.As(err, &e) || len(e.Fields) != 1 || e.Fields[0].Field != "steps[1].use" || e.Fields[0].Code != repoformat.CodeUndefinedRef {
+		t.Errorf("a workflow using a skill nobody published: %v %+v", err, e)
+	}
 }
 
 // A personal environment is a dev one: the "me" scope only takes an environment of tier dev, and

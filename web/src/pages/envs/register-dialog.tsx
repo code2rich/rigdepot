@@ -22,7 +22,7 @@ import { kindName } from '../../ui/resource'
 import { CodeBox, copy } from '../../ui/say'
 import { toast } from '../../ui/toast'
 import { putDocument } from '../resources/content'
-import { refusalKnown } from '../resources/refusal'
+import { refusalKnown, refusalProblems } from '../resources/refusal'
 import { ENGINE, LEVEL, LOGIN, TIER } from './parts'
 import {
   GATED_ENGINES,
@@ -640,7 +640,12 @@ export function Register(props: { map: EnvMap; onClose: () => void; onRegistered
           </select>
         </FieldShell>
       </Row>
-      <EnvFields form={form} onChange={setForm} ctx={ctx} problems={shown} />
+      <EnvFields
+        form={form}
+        onChange={setForm}
+        ctx={ctx}
+        problems={{ ...shown, ...refusalProblems(error) }}
+      />
       <div class="callout info">
         <span class="t13">{t('envs.reg.callout')}</span>
       </div>
