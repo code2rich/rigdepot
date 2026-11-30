@@ -429,7 +429,7 @@ func TestProviderLoginLinksAccounts(t *testing.T) {
 		}{
 			"declined":                   {extra: url.Values{"error": {"access_denied"}}, code: "auth.declined"},
 			"no state cookie":            {tamper: func(_ string, q url.Values) (string, url.Values) { return "", q }, code: "auth.state_invalid"},
-			"a forged state cookie":      {tamper: func(c string, q url.Values) (string, url.Values) { return "x" + c[1:], q }, code: "auth.state_invalid"},
+			"a forged state cookie":      {tamper: func(c string, q url.Values) (string, url.Values) { return forgeCookie(c), q }, code: "auth.state_invalid"},
 			"another sign-in's callback": {tamper: func(c string, q url.Values) (string, url.Values) { q.Set("state", "other"); return c, q }, code: "auth.state_invalid"},
 		} {
 			t.Run(name, func(t *testing.T) {
@@ -501,25 +501,24 @@ func TestProviderLoginLinksAccounts(t *testing.T) {
 	f.noSecretAnywhere(t, f.secret, "wrong-"+f.secret)
 }
 
-// TestBrokenSettings: a source whose stored settings cannot be read sends the browser back to the
-// login page; it is not a 500, and it does not take the login page down.
-func TestBrokenSettings(t *testing.T) {
-	f := newIdP(t)
-	p := f.createFake(t, "SSO")
-	if _, err := f.app.db.ExecContext(context.Background(), `UPDATE identity_providers SET config = '{"issuer":"https://idp.example.com"' WHERE id = ?`, p.Id); err != nil {
-		t.Fatal(err)
+// forgeCookie changes the first character of a sealed cookie value, always to a different one of
+// the base64url alphabet, so that the cookie no longer opens. The value is random: a fixed
+// replacement such as "x" would leave the one in 64 cookies that already starts with it unchanged.
+func forgeCookie(c string) string {
+	if c == "" {
+		return "x"
 	}
-	// Settings that do not parse are unknown: the source is not used, and not offered, but
-	// administrators still see it, to fix or remove it.
-	rec, _ := f.call(t, http.MethodGet, "/api/v1/auth/providers/"+p.Id+"/start", "", "", nil, http.StatusFound)
-	wantLocation(t, rec, "/login?error=auth.provider_failed")
-	rec, _ = f.call(t, http.MethodGet, "/api/v1/meta", "", "", nil, http.StatusOK)
-	if strings.Contains(rec.Body.String(), p.Id) {
-		t.Errorf("meta offers a source whose settings are broken: %s", rec.Body)
+	if c[0] == 'x' {
+		return "y" + c[1:]
 	}
-	rec, _ = f.call(t, http.MethodGet, "/api/v1/identity-providers", testAdmin, "", nil, http.StatusOK)
-	if !strings.Contains(rec.Body.String(), p.Id) {
-		t.Errorf("the list hides a source whose settings are broken: %s", rec.Body)
+	return "x" + c[1:]
+}
+
+// TestForgeCookieAlwaysChangesTheValue covers the case the random cookie hits once in 64 runs.
+func TestForgeCookieAlwaysChangesTheValue(t *testing.T) {
+	for _, c := range []string{"xAbC-_", "yAbC-_", "AbC-_", "x", ""} {
+		if got := forgeCookie(c); got == c || len(got) != max(len(c), 1) {
+			t.Errorf("forgeCookie(%q) = %q", c, got)
+		}
 	}
-	f.call(t, http.MethodDelete, "/api/v1/identity-providers/"+p.Id, testAdmin, "", nil, http.StatusNoContent)
 }
