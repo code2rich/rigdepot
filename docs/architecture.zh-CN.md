@@ -210,7 +210,7 @@ HTTP 层负责翻译，领域层负责判断，基础层负责存。领域包之
 | 示例 | `examples/` | 示例仓库通过全部规则；每个故意犯错的仓库恰好被它那条规则命中；两种语言下 `rgd check` 的输出 |
 | 存储 | `internal/server/dbx/dbxtest` | 每个存储测试都在 SQLite 上跑；`RGD_TEST_POSTGRES_DSN` 指向本机的数据库时也在 PostgreSQL 上跑 |
 | 契约 | `internal/server` | 服务端的回答符合 `api/openapi.yaml` |
-| 端到端 | `test/e2e` | 真实的 `rgd` 和 `rgd-server` 程序：在临时主目录里同步、查看状态、卸载；登录正在运行的服务端并从它同步；服务端停掉后什么都不删；个人密钥从浏览器一路到 `rgd mcp` 启动的 MCP |
+| 端到端 | `test/e2e` | 真实的 `rgd` 和 `rgd-server` 程序：在临时主目录里同步、查看状态、卸载；登录正在运行的服务端并从它同步；服务端停掉后什么都不删；个人密钥从浏览器一路到 `rgd mcp` 启动的 MCP。新构建的程序在计时前先运行一次（macOS 首次启动新程序前要先检查它）；`RGD_TEST_START_TIMEOUT`（Go 时长，默认 90s）是测试等程序就绪的上限 |
 | 真实工具（按需） | `test/realtools` | 装在机器上的 Claude Code、Codex、OpenCode 在临时主目录里能读到 `rgd` 写的东西：`RGD_TEST_REAL_TOOLS=claude,codex,opencode` |
 | 网页控制台 | `web/` | 格式、lint、类型检查、单元测试（Vitest）和构建；装了 Node 和 pnpm 时是 `check` 的一部分 |
 

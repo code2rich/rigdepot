@@ -155,6 +155,9 @@ func e2eReal(s *sandbox, env []string, o e2eOptions) error {
 	if err := s.command(nil, "go", "build", "-tags", "webdist", "-o", exe, "./cmd/"+b.Server).Run(); err != nil {
 		return err
 	}
+	// The first start of a new executable can take close to a minute on macOS (the system checks
+	// it first); run it once here so that the wait for /readyz below does not pay for it.
+	s.command(nil, exe, "version").Run()
 	port, err := freePort()
 	if err != nil {
 		return err
@@ -191,7 +194,7 @@ func e2eReal(s *sandbox, env []string, o e2eOptions) error {
 		}
 		srv.Wait()
 	}()
-	if err := waitReady(url+"/readyz", 30*time.Second); err != nil {
+	if err := waitReady(url+"/readyz", 2*time.Minute); err != nil {
 		return fmt.Errorf("%w (see %s)", err, logFile.Name())
 	}
 	fmt.Println("==> browser tests against the real server")

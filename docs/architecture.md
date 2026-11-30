@@ -214,7 +214,7 @@ Each extensible package has a test suite in a sub-package whose name ends in `te
 | Examples | `examples/` | The sample repository passes every rule; each broken one is hit by exactly its rule; `rgd check` output in both languages |
 | Storage | `internal/server/dbx/dbxtest` | Each storage test on SQLite, and on PostgreSQL when `RGD_TEST_POSTGRES_DSN` names a local database |
 | Contract | `internal/server` | The server's answers match `api/openapi.yaml` |
-| End to end | `test/e2e` | The real `rgd` and `rgd-server` programs: sync, status, uninstall in temporary homes; sign-in and sync from a running server; nothing removed when it stops; a personal secret from the browser to an MCP server started by `rgd mcp` |
+| End to end | `test/e2e` | The real `rgd` and `rgd-server` programs: sync, status, uninstall in temporary homes; sign-in and sync from a running server; nothing removed when it stops; a personal secret from the browser to an MCP server started by `rgd mcp`. Each new program is run once before it is timed (macOS checks a new executable before its first start); `RGD_TEST_START_TIMEOUT` (a Go duration, default 90s) is how long a test waits for one to get ready |
 | Real tools (opt-in) | `test/realtools` | The installed Claude Code, Codex and OpenCode read what `rgd` wrote, in a temporary home: `RGD_TEST_REAL_TOOLS=claude,codex,opencode` |
 | Web console | `web/` | Format, lint, type check, unit tests (Vitest) and a build; part of `check` when Node and pnpm are installed |
 

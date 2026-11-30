@@ -8,10 +8,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"net/http"
-	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -68,17 +66,7 @@ func (w *world) login(srv *server, b *browser) {
 	if err := cmd.Start(); err != nil {
 		w.t.Fatal(err)
 	}
-	code := ""
-	for deadline := time.Now().Add(30 * time.Second); code == "" && time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
-		if m := userCode.FindStringSubmatch(printed.String()); m != nil {
-			code = m[1]
-		}
-	}
-	if code == "" {
-		cmd.Process.Kill()
-		cmd.Wait()
-		w.t.Fatalf("no code printed:\n%s", printed.String())
-	}
+	code := waitForUserCode(w.t, cmd, &printed)
 	if status, out := b.do(http.MethodPost, "/api/v1/device/requests/"+code+"/approve", "", nil); status != http.StatusNoContent {
 		w.t.Fatalf("approve: %d %s", status, out)
 	}
@@ -93,16 +81,6 @@ func (w *world) login(srv *server, b *browser) {
 		cmd.Process.Kill()
 		w.t.Fatalf("rgd login did not finish:\n%s", printed.String())
 	}
-}
-
-// stop stops the server for good.
-func (s *server) stop() {
-	if runtime.GOOS == "windows" {
-		s.cmd.Process.Kill()
-	} else {
-		s.cmd.Process.Signal(os.Interrupt)
-	}
-	s.cmd.Wait()
 }
 
 // TestSyncFromTheServer is M1-27 end to end: the real rgd signs in to the real rgd-server, syncs

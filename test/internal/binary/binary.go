@@ -7,6 +7,7 @@
 package binary
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -17,6 +18,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/code2rich/rigdepot/internal/brand"
 	"github.com/code2rich/rigdepot/internal/testenv"
@@ -115,12 +117,53 @@ func BuildProgram(t testing.TB, name string) string {
 			b.err = fmt.Errorf("go build ./cmd/%s: %w\n%s", name, err, out)
 			return
 		}
+		warm(t, out)
 		b.path = out
 	})
 	if b.err != nil {
 		t.Fatal(b.err)
 	}
 	return b.path
+}
+
+// warm runs a freshly built program once, with "version", before any test times it. The first
+// start of a new executable can be slow for reasons outside the program: macOS checks every new
+// binary (Gatekeeper, XProtect) before its first run, which took close to a minute with several
+// checks building at once, and later starts take milliseconds. Paying for it here keeps it out of
+// the deadline of a test that waits for a server to get ready. What the run prints and how it ends
+// do not matter; the tests that use the program find out whether it works.
+func warm(t testing.TB, path string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*StartTimeout(t))
+	defer cancel()
+	start := time.Now()
+	exec.CommandContext(ctx, path, "version").Run()
+	if d := time.Since(start); d > 5*time.Second {
+		t.Logf("binary: the first run of %s took %s (the system checking a new program)", filepath.Base(path), d.Round(time.Second))
+	}
+}
+
+// startTimeoutVariable sets how long a test waits for a program it started to get ready, as a Go
+// duration ("3m"). The testenv scrub keeps it, like every variable with the test prefix.
+const startTimeoutVariable = brand.EnvPrefix + "TEST_START_TIMEOUT"
+
+// defaultStartTimeout is generous on purpose: a test machine running several checks at once can
+// be slow, and a server that works is ready in about a second, so only a broken one waits it out.
+const defaultStartTimeout = 90 * time.Second
+
+// StartTimeout is how long a test waits for a program it started to get ready: a server to answer
+// /readyz, rgd login to print its code. The environment variable RGD_TEST_START_TIMEOUT replaces
+// the default for a slow machine.
+func StartTimeout(t testing.TB) time.Duration {
+	t.Helper()
+	v := os.Getenv(startTimeoutVariable)
+	if v == "" {
+		return defaultStartTimeout
+	}
+	d, err := time.ParseDuration(v)
+	if err != nil || d <= 0 {
+		t.Fatalf("binary: %s=%q is not a positive Go duration such as 3m", startTimeoutVariable, v)
+	}
+	return d
 }
 
 // Exe adds the executable suffix of the operating system to a program's name.

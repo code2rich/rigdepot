@@ -6,6 +6,7 @@ package e2e
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -27,14 +28,17 @@ import (
 
 // server is a real rgd-server on a loopback port, with a fresh database.
 type server struct {
-	url string
-	cmd *exec.Cmd
-	log bytes.Buffer
+	url      string
+	cmd      *exec.Cmd
+	log      lockedBuffer
+	exited   chan struct{} // closed when the process has ended
+	stopOnce sync.Once
 }
 
 const setupToken = "<placeholder: setup token>"
 
-// startServer starts it with its data in dir; env adds to its environment.
+// startServer starts it with its data in dir; env adds to its environment. It waits until
+// /readyz answers 200, for at most binary.StartTimeout, and stops early when the process ends.
 func startServer(t *testing.T, dir string, env ...string) *server {
 	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
@@ -43,7 +47,7 @@ func startServer(t *testing.T, dir string, env ...string) *server {
 	}
 	addr := ln.Addr().String()
 	ln.Close()
-	s := &server{url: "http://" + addr}
+	s := &server{url: "http://" + addr, exited: make(chan struct{})}
 	s.cmd = exec.Command(binary.BuildServer(t), "serve")
 	s.cmd.Env = append(os.Environ(),
 		brand.EnvPrefix+"BASE_URL="+s.url,
@@ -56,31 +60,84 @@ func startServer(t *testing.T, dir string, env ...string) *server {
 	if err := s.cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() {
-		if runtime.GOOS == "windows" {
-			s.cmd.Process.Kill()
-		} else {
-			s.cmd.Process.Signal(os.Interrupt)
-		}
-		s.cmd.Wait()
+	var waitErr error
+	go func() {
+		waitErr = s.cmd.Wait()
+		close(s.exited)
+	}()
+	t.Cleanup(func() { // the cleanup prints the log of a failed test, so the failures below do not
+		s.stop()
 		if t.Failed() {
-			t.Logf("server log:\n%s", s.log.String())
+			t.Logf("server log (last %d lines):\n%s", logTailLines, tail(s.log.String(), logTailLines))
 		}
 	})
-	deadline := time.Now().Add(30 * time.Second)
+	limit := binary.StartTimeout(t)
+	start := time.Now()
+	client := &http.Client{Timeout: 5 * time.Second}
 	for {
-		resp, err := http.Get(s.url + "/readyz")
+		resp, err := client.Get(s.url + "/readyz")
 		if err == nil {
 			resp.Body.Close()
 			if resp.StatusCode == http.StatusOK {
 				return s
 			}
+			err = fmt.Errorf("/readyz answered %s", resp.Status)
 		}
-		if time.Now().After(deadline) {
-			t.Fatalf("the server did not get ready: %v\n%s", err, s.log.String())
+		select {
+		case <-s.exited:
+			t.Fatalf("the server ended before it got ready (%v) after %s; its log follows",
+				waitErr, time.Since(start).Round(time.Millisecond))
+		case <-time.After(100 * time.Millisecond):
 		}
-		time.Sleep(100 * time.Millisecond)
+		if time.Since(start) > limit {
+			t.Fatalf("the server did not get ready within %s (set %sTEST_START_TIMEOUT for a slow machine): %v; its log follows",
+				limit, brand.EnvPrefix, err)
+		}
 	}
+}
+
+// stop stops the server for good and waits for the process to end. Calling it again does nothing.
+func (s *server) stop() {
+	s.stopOnce.Do(func() {
+		if runtime.GOOS == "windows" {
+			s.cmd.Process.Kill()
+		} else {
+			s.cmd.Process.Signal(os.Interrupt)
+		}
+		select {
+		case <-s.exited:
+		case <-time.After(30 * time.Second):
+			s.cmd.Process.Kill()
+			<-s.exited
+		}
+	})
+}
+
+// logTailLines is how much of a program's log a failing test prints.
+const logTailLines = 80
+
+// tail is the last n lines of a log.
+func tail(log string, n int) string {
+	lines := strings.Split(strings.TrimRight(log, "\n"), "\n")
+	if len(lines) > n {
+		lines = append([]string{fmt.Sprintf("… %d earlier lines left out", len(lines)-n)}, lines[len(lines)-n:]...)
+	}
+	return strings.Join(lines, "\n")
+}
+
+// waitForUserCode waits until rgd login, started as cmd, prints its device code and returns it.
+// The deadline is binary.StartTimeout: it includes starting the program.
+func waitForUserCode(t *testing.T, cmd *exec.Cmd, printed *lockedBuffer) string {
+	t.Helper()
+	for deadline := time.Now().Add(binary.StartTimeout(t)); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+		if m := userCode.FindStringSubmatch(printed.String()); m != nil {
+			return m[1]
+		}
+	}
+	cmd.Process.Kill()
+	cmd.Wait()
+	t.Fatalf("no code printed within %s:\n%s", binary.StartTimeout(t), printed.String())
+	return ""
 }
 
 // browser is a person's browser signed in to the server: a cookie jar.
@@ -178,17 +235,7 @@ func TestLoginWithDeviceCode(t *testing.T) {
 	if err := login.Start(); err != nil {
 		t.Fatal(err)
 	}
-	code := ""
-	for deadline := time.Now().Add(30 * time.Second); code == "" && time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
-		if m := userCode.FindStringSubmatch(printed.String()); m != nil {
-			code = m[1]
-		}
-	}
-	if code == "" {
-		login.Process.Kill()
-		login.Wait()
-		t.Fatalf("no code printed:\n%s", printed.String())
-	}
+	code := waitForUserCode(t, login, &printed)
 	if !strings.Contains(printed.String(), srv.url+"/device?code="+code) {
 		t.Errorf("the confirmation page is not printed:\n%s", printed.String())
 	}
