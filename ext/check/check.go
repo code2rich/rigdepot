@@ -106,6 +106,10 @@ type Repo struct {
 	// RequiresRGD is the lowest version of the command line the repository says it needs, as
 	// written in requires.rgd (">=0.2.0"); empty when it says none.
 	RequiresRGD string
+	// SharedSecrets names the secrets rigdepot.yaml marks "shared: true", sorted: credentials a
+	// maintainer enters once for everyone who is granted access, such as a test database's
+	// read-only account.
+	SharedSecrets []string
 }
 
 // Peers describes the resources that are already published where the checked resource would be

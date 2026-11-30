@@ -153,6 +153,28 @@ func TestRulesSeeOnlyTheResourceInMemory(t *testing.T) {
 	}
 }
 
+// The shared secrets of the repository reach the rule, and a rule that writes into them changes
+// nothing for the next.
+func TestRulesSeeTheSharedSecrets(t *testing.T) {
+	var seen extcheck.Repo
+	look := fakeRule{id: "look", check: func(in extcheck.Input) ([]extcheck.Finding, error) {
+		seen = in.Repo
+		return nil, nil
+	}}
+	scribble := fakeRule{id: "a", check: func(in extcheck.Input) ([]extcheck.Finding, error) {
+		in.Repo.SharedSecrets[0] = "CHANGED"
+		return nil, nil
+	}}
+	res := skill
+	res.Repo = extcheck.Repo{Known: true, SharedSecrets: []string{"SHOP_TEST_DB_RO"}}
+	if _, err := engine(t, scribble, look).Check(context.Background(), res, nil); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(seen.SharedSecrets, []string{"SHOP_TEST_DB_RO"}) || res.Repo.SharedSecrets[0] != "SHOP_TEST_DB_RO" {
+		t.Errorf("after a rule wrote into it, the next rule saw %+v", seen)
+	}
+}
+
 func TestARuleCannotChangeWhatTheNextRuleReads(t *testing.T) {
 	scribble := fakeRule{id: "a", check: func(in extcheck.Input) ([]extcheck.Finding, error) {
 		data, err := fs.ReadFile(in.Files, "SKILL.md")

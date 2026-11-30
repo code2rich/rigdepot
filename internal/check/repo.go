@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
+	"slices"
 	"strings"
 
 	extcheck "github.com/code2rich/rigdepot/ext/check"
@@ -81,7 +82,14 @@ func FromRepo(repo *repoformat.Repo) ([]Located, error) {
 
 // RepoOf returns what rules need to know of a repository's rigdepot.yaml.
 func RepoOf(cfg repoformat.Config) extcheck.Repo {
-	return extcheck.Repo{Known: true, RequiresRGD: cfg.Requires.RGD}
+	out := extcheck.Repo{Known: true, RequiresRGD: cfg.Requires.RGD}
+	for name, s := range cfg.Secrets {
+		if s.Shared {
+			out.SharedSecrets = append(out.SharedSecrets, name)
+		}
+	}
+	slices.Sort(out.SharedSecrets)
+	return out
 }
 
 // Refused is the result of checking a resource the reader refused: no rule ran, and every

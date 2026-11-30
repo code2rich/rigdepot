@@ -160,6 +160,25 @@ func TestFromRepoCarriesMapEntriesAndTheRepository(t *testing.T) {
 	}
 }
 
+// Every resource carries the shared secrets of rigdepot.yaml, sorted; personal ones are not
+// among them.
+func TestFromRepoCarriesTheSharedSecrets(t *testing.T) {
+	files := fstest.MapFS{
+		"rigdepot.yaml": file("schema: 1\nsecrets:\n  B_SHARED:\n    shared: true\n  PERSONAL:\n    label: mine\n  A_SHARED:\n    shared: true\n"),
+		"mcp/jira.yaml": file("meta:\n  name: Jira\n"),
+	}
+	located, err := FromRepo(readRepo(t, files))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(located) != 1 {
+		t.Fatalf("resources %+v", located)
+	}
+	if want := []string{"A_SHARED", "B_SHARED"}; !reflect.DeepEqual(located[0].Repo.SharedSecrets, want) {
+		t.Errorf("shared secrets %v, want %v", located[0].Repo.SharedSecrets, want)
+	}
+}
+
 // What the reader refuses comes back as must-fix findings of the structure rule, with files
 // relative to the resource, as every finding's are.
 func TestRefusedResourcesAreStructureFindings(t *testing.T) {

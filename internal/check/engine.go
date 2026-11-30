@@ -116,7 +116,11 @@ func (e *Engine) Check(ctx context.Context, res Resource, peers extcheck.Peers) 
 			continue
 		}
 		out.Rules = append(out.Rules, r.ID())
-		found, err := runRule(ctx, r, in)
+		// Each rule gets its own copy of what is not read-only by construction, so that a rule
+		// writing into it cannot change what the next one sees.
+		own := in
+		own.Repo.SharedSecrets = slices.Clone(in.Repo.SharedSecrets)
+		found, err := runRule(ctx, r, own)
 		if err == nil {
 			err = validate(r, res.Files, found)
 		}
@@ -235,7 +239,9 @@ func NewInput(res Resource, peers extcheck.Peers) (extcheck.Input, error) {
 	if err != nil {
 		return extcheck.Input{}, fmt.Errorf("check %s: %w", res.Ref, err)
 	}
-	return extcheck.Input{Ref: res.Ref, Meta: res.Meta, Files: files, Peers: peers, Repo: res.Repo}, nil
+	in := extcheck.Input{Ref: res.Ref, Meta: res.Meta, Files: files, Peers: peers, Repo: res.Repo}
+	in.Repo.SharedSecrets = slices.Clone(res.Repo.SharedSecrets)
+	return in, nil
 }
 
 // PeersOf describes every resource in all except the one with the given code, as peers of it.

@@ -107,7 +107,7 @@ func TestLoadMapEntries(t *testing.T) {
 	entries := map[string]*kind.MapEntry{}
 	for _, r := range got {
 		entries[r.Ref.Code] = r.Map
-		if want := (extcheck.Repo{Known: true, RequiresRGD: ">=0.2.0"}); r.Repo != want {
+		if want := (extcheck.Repo{Known: true, RequiresRGD: ">=0.2.0"}); !reflect.DeepEqual(r.Repo, want) {
 			t.Errorf("%s: Repo = %+v, want %+v", r.Ref, r.Repo, want)
 		}
 	}
@@ -136,6 +136,21 @@ func TestLoadMapEntries(t *testing.T) {
 				t.Errorf("%s: Map = %+v, want %+v", code, e, wantEntries[code])
 			}
 		}
+	}
+}
+
+// A sample's rigdepot.yaml gives every resource its shared secrets, sorted.
+func TestLoadReadsTheSharedSecrets(t *testing.T) {
+	fsys := fstest.MapFS{
+		"rigdepot.yaml":    {Data: []byte("schema: 1\nsecrets:\n  DB_RO: {shared: true}\n  MINE: {label: x}\n  A_RO: {shared: true}\n")},
+		"mcp/shop-db.yaml": {Data: []byte("meta:\n  name: DB\n")},
+	}
+	got, err := Load(fsys)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || !slices.Equal(got[0].Repo.SharedSecrets, []string{"A_RO", "DB_RO"}) {
+		t.Errorf("Load = %+v", got)
 	}
 }
 

@@ -24,6 +24,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
+	"slices"
 	"strings"
 
 	"go.yaml.in/yaml/v4"
@@ -112,11 +113,21 @@ func loadConfig(fsys fs.FS) (extcheck.Repo, error) {
 		Requires struct {
 			RGD string `yaml:"rgd"`
 		} `yaml:"requires"`
+		Secrets map[string]struct {
+			Shared bool `yaml:"shared"`
+		} `yaml:"secrets"`
 	}
 	if yaml.Unmarshal(data, &cfg) != nil {
 		return extcheck.Repo{}, nil
 	}
-	return extcheck.Repo{Known: true, RequiresRGD: cfg.Requires.RGD}, nil
+	out := extcheck.Repo{Known: true, RequiresRGD: cfg.Requires.RGD}
+	for name, s := range cfg.Secrets {
+		if s.Shared {
+			out.SharedSecrets = append(out.SharedSecrets, name)
+		}
+	}
+	slices.Sort(out.SharedSecrets)
+	return out, nil
 }
 
 func loadDir(fsys fs.FS, kind, dir, code string) (check.Resource, error) {
