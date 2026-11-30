@@ -1,0 +1,6 @@
+meta:
+  name: 商城生产日志
+env: shop-prod
+server:
+  type: http
+  url: https://logs.shop.example.com/mcp

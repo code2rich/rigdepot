@@ -1,0 +1,9 @@
+meta:
+  name: 商城生产库
+env: shop-prod
+engine: mysql
+host: mysql.shop.example.com
+accounts:
+  read: {user: ai_ro}
+access:
+  level: read

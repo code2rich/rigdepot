@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Rigdepot Authors
+
+meta:
+  name: 商城生产库
+  summary: 商城线上的业务库
+
+env: shop-prod
+engine: mysql
+host: mysql.shop.example.com
+database: shop
+
+accounts:
+  read:
+    user: ai_ro
+
+access:
+  level: read            # 错：生产环境的库在平台代理之前只能是 none

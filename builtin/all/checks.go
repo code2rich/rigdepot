@@ -7,6 +7,8 @@ import (
 	"github.com/code2rich/rigdepot/builtin/checks/bundledenv"
 	"github.com/code2rich/rigdepot/builtin/checks/dangerous"
 	"github.com/code2rich/rigdepot/builtin/checks/description"
+	"github.com/code2rich/rigdepot/builtin/checks/envref"
+	"github.com/code2rich/rigdepot/builtin/checks/envtier"
 	"github.com/code2rich/rigdepot/builtin/checks/injection"
 	"github.com/code2rich/rigdepot/builtin/checks/overlap"
 	"github.com/code2rich/rigdepot/builtin/checks/personalpath"
@@ -29,6 +31,8 @@ func init() {
 	check.Register(bundledenv.New())
 	check.Register(dangerous.New())
 	check.Register(description.New())
+	check.Register(envref.New())
+	check.Register(envtier.New())
 	check.Register(injection.New())
 	check.Register(overlap.New())
 	check.Register(personalpath.New())

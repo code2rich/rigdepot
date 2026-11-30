@@ -1,0 +1,6 @@
+meta:
+  name: 商城预发应用服务器
+env: shop-staging
+host: app01.shop-staging.example.com
+access:
+  level: exec

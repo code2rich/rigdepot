@@ -1,0 +1,5 @@
+meta:
+  name: 商城测试缓存
+env: shop-test
+engine: redis
+host: redis.shop-test.example.com

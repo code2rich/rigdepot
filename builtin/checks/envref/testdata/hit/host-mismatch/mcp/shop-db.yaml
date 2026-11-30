@@ -1,0 +1,15 @@
+meta:
+  name: 商城测试库（查询）
+env: shop-test
+database: shop-test-mysql
+server:
+  type: stdio
+  command: npx
+  args: ["-y", "@example/mysql-mcp@2.1.0"]
+  env:
+    MYSQL_HOST: mysql.shop-old.example.com
+    MYSQL_DATABASE: shop
+    MYSQL_USER: ai_ro
+    MYSQL_PASSWORD: "${secret:SHOP_TEST_DB_RO}"
+tools:
+  - { name: query, statement: sql }

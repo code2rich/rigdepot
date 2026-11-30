@@ -1,0 +1,9 @@
+meta:
+  name: 商城测试库
+env: shop-test
+engine: mysql
+host: mysql.shop-test.example.com
+database: shop
+via: shop-test-bastion
+accounts:
+  read: {user: ai_ro}

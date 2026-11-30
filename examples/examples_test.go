@@ -191,7 +191,7 @@ func TestExamplesMatchTheSchemas(t *testing.T) {
 				sch = meta
 			case path.Base(p) == "agent.yaml":
 				sch = agent
-			case hasTop(p, "mcp", "workflows", "knowledge"):
+			case hasTop(p, "mcp", "workflows", "knowledge", "envs", "servers", "databases"):
 				obj, _ := doc.(map[string]any)
 				doc, sch = obj["meta"], meta
 			default:

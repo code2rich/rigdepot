@@ -1,0 +1,5 @@
+meta:
+  name: 跳板甲
+env: shop-test
+host: jump-a.shop-test.example.com
+via: jump-b

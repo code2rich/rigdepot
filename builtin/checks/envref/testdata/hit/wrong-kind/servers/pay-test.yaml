@@ -1,0 +1,4 @@
+meta:
+  name: 支付测试服务器
+env: shop-test
+host: pay.test.example.com

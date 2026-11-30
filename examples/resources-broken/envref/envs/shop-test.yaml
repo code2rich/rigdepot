@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Rigdepot Authors
+
+meta:
+  name: 商城测试环境
+  summary: 商城的集成测试环境，每天 02:00 从主干自动部署
+
+tier: test

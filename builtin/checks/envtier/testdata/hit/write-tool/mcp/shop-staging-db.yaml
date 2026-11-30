@@ -1,0 +1,10 @@
+meta:
+  name: 商城预发库（查询）
+env: shop-staging
+server:
+  type: stdio
+  command: npx
+  args: ["-y", "@example/mysql-mcp@2.1.0"]
+tools:
+  - { name: query, statement: sql }
+  - { name: execute, writes: true }

@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Rigdepot Authors
+
+meta:
+  name: 商城测试应用服务器
+  summary: 跑 shop-api 和定时任务 shop-job
+
+env: shop-test
+host: app01.shop-test.example.com
+os: linux
+role: 应用服务器（shop-api、shop-job）
+via: shop-test-bastion
+
+login:
+  method: ssh-cert
+  user: deploy
+
+paths:
+  - { path: /var/log/shop/, note: 应用日志，按天切分 }

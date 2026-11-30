@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Rigdepot Authors
+
+meta:
+  name: 商城测试跳板机
+  summary: 进商城测试环境的入口
+
+env: shop-test
+host: bastion.shop-test.example.com
+os: linux
+role: 跳板机
+via: shop-test-app          # 错：跳板机经应用服务器到达，应用服务器又经跳板机到达，绕成了环
+
+login:
+  method: ssh-cert
+  user: deploy

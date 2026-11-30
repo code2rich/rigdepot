@@ -1,0 +1,10 @@
+meta:
+  name: 商城预发库
+env: shop-staging
+engine: mysql
+host: mysql.shop-staging.example.com
+accounts:
+  read: {user: ai_ro}
+  write: {user: shop_app}
+access:
+  level: read

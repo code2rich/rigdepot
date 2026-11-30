@@ -1,0 +1,12 @@
+meta:
+  name: 商城测试库（经跳板）
+env: shop-test
+database: shop-test-mysql
+server:
+  type: stdio
+  command: npx
+  args: ["-y", "@example/mysql-mcp@2.1.0"]
+  env:
+    DATABASE_URL: mysql://ai_ro@127.0.0.1:13306/shop
+tools:
+  - { name: query, statement: sql }

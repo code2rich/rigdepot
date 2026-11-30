@@ -1,0 +1,5 @@
+meta:
+  name: 商城测试环境
+tier: test
+depends:
+  - { env: pay-test, note: 下单走支付测试环境 }

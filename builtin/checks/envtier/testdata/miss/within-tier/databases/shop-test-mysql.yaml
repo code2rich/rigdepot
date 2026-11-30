@@ -1,0 +1,8 @@
+meta:
+  name: 商城测试库
+env: shop-test
+engine: mysql
+host: mysql.shop-test.example.com
+accounts:
+  read: {user: ai_ro}
+  write: {user: shop_app, ai: false}
