@@ -170,7 +170,7 @@ func (agentKind) Parse(ref resource.Ref, files fs.FS) (kind.Spec, error) {
 		} else if strings.TrimSpace(string(text)) == "" {
 			problem(entry, "is empty; it holds the role's instructions")
 		} else {
-			s.instructions = strings.TrimPrefix(strings.ReplaceAll(string(text), "\r\n", "\n"), "\uFEFF")
+			s.instructions = withoutFrontMatter(strings.TrimPrefix(strings.ReplaceAll(string(text), "\r\n", "\n"), "\uFEFF"))
 		}
 	}
 	if _, err := fs.Stat(files, skillFile); err == nil {
@@ -240,6 +240,37 @@ func (agentKind) Parse(ref resource.Ref, files fs.FS) (kind.Spec, error) {
 // slashes.
 func cleanPath(p string) bool {
 	return p != "" && p != "." && fs.ValidPath(p) && !strings.Contains(p, "\\") && path.Clean(p) == p
+}
+
+// withoutFrontMatter returns the entry's text without the YAML front matter it starts with, if
+// any. Every form the agent is delivered in starts with front matter written from meta.yaml; a
+// second block of the author's own would follow it as text. Its keys are not carried over: name
+// and description come from meta.yaml, and the rest (tools, model and the like) are settings of
+// one tool that another would misread. The check rule frontmatter tells the author. A first line
+// "---" without a closing one, or a block that is not a YAML mapping, is left as it is.
+func withoutFrontMatter(text string) string {
+	rest, ok := strings.CutPrefix(text, "---\n")
+	if !ok {
+		return text
+	}
+	var front, body string
+	if b, ok := strings.CutPrefix(rest, "---\n"); ok {
+		body = b // an empty block
+	} else if f, b, ok := strings.Cut(rest, "\n---\n"); ok {
+		front, body = f, b
+	} else if f, ok := strings.CutSuffix(rest, "\n---"); ok {
+		front = f
+	} else {
+		return text
+	}
+	var doc yaml.Node
+	if err := yaml.Unmarshal([]byte(front), &doc); err != nil {
+		return text
+	}
+	if len(doc.Content) == 0 && strings.TrimSpace(front) != "" || len(doc.Content) > 0 && doc.Content[0].Kind != yaml.MappingNode {
+		return text // comments only, or a scalar or a list: not front matter
+	}
+	return strings.TrimLeft(body, "\n")
 }
 
 // skillDescription reads skills/<name>/SKILL.md and returns the description in its front matter.

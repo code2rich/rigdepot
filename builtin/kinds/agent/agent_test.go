@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/code2rich/rigdepot/ext/adapter"
 	"github.com/code2rich/rigdepot/ext/kind"
@@ -149,5 +150,51 @@ func TestGolden(t *testing.T) {
 	}
 	if !strings.Contains(sub.Body, "每个改动都要用开发自测证明") || !strings.Contains(sub.Body, "`acme-backend-developer`") {
 		t.Errorf("the sub-agent's body has the instructions and points at its files:\n%s", sub.Body)
+	}
+}
+
+// An entry copied from a tool's own agent file starts with that tool's front matter. Every form
+// starts with front matter written from meta.yaml, so the entry's is left out: one block, never
+// two, and meta.yaml decides the name and the description.
+func TestEntryWithFrontMatter(t *testing.T) {
+	files := fstest.MapFS{
+		"agent.yaml": {Data: []byte("id: bug-fixer\n")},
+		"meta.yaml":  {Data: []byte("name: Bug fixer\nsummary: Takes a bug report to a verified fix\n")},
+		"AGENT.md": {Data: []byte("---\r\nname: bug-fixer\r\ndescription: Fixes bugs.\r\ntools: Read, Grep, Bash\r\nmodel: sonnet\r\n---\r\n\r\n" +
+			"# Bug fixer\r\n\r\nReproduce it first.\r\n\r\n---\r\n\r\nA rule after a thematic break.\r\n")},
+	}
+	sp, err := New().Parse(resource.Ref{Kind: resource.KindAgent, Code: "bug-fixer"}, files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const body = "# Bug fixer\n\nReproduce it first.\n\n---\n\nA rule after a thematic break.\n"
+	_, native := deliver(t, sp, adapter.Capabilities{Skills: true, Agents: true})
+	sub := native[0].(adapter.SubAgent)
+	if sub.Body != body || sub.Description != "Takes a bug report to a verified fix" {
+		t.Errorf("sub-agent: description %q, body:\n%s", sub.Description, sub.Body)
+	}
+	_, fallback := deliver(t, sp, adapter.Capabilities{Skills: true})
+	skill := string(fallback[0].(adapter.SkillDir).Files[0].Data)
+	if n := strings.Count(skill, "\n---\n"); n != 2 || strings.Contains(skill, "tools:") || strings.Contains(skill, "Fixes bugs.") ||
+		!strings.HasSuffix(skill, body) {
+		t.Errorf("as a skill (%d lines \"---\" after the first, want 2: the end of its own front matter and the break):\n%s", n, skill)
+	}
+}
+
+func TestWithoutFrontMatter(t *testing.T) {
+	for in, want := range map[string]string{
+		"---\nname: x\n---\n\n# Role\n":      "# Role\n",
+		"---\nname: x\n---\n# Role\n":        "# Role\n",
+		"---\n---\n# Role\n":                 "# Role\n",
+		"---\nname: x\n---":                  "",
+		"# Role\n---\nname: x\n---\n":        "# Role\n---\nname: x\n---\n", // not at the top
+		"---\nname: x\n# Role\n":             "---\nname: x\n# Role\n",      // never closed
+		"---\nJust a paragraph.\n---\nmore":  "---\nJust a paragraph.\n---\nmore",
+		"---\n- a list\n---\n# Role\n":       "---\n- a list\n---\n# Role\n",
+		"---\nkey: [unclosed\n---\n# Role\n": "---\nkey: [unclosed\n---\n# Role\n",
+	} {
+		if got := withoutFrontMatter(in); got != want {
+			t.Errorf("withoutFrontMatter(%q) = %q, want %q", in, got, want)
+		}
 	}
 }

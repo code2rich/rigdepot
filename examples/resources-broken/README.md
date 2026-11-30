@@ -15,5 +15,6 @@
 | `overlap/` | 触发冲突（建议修复） | 两个 Skill 的描述几乎一样 |
 | `envref/` | 环境引用（必须修复） | 两台服务器经 `via` 互为跳板，绕成了环 |
 | `envtier/` | 环境级别（必须修复） | 生产环境的数据库给了 AI 只读档 |
+| `frontmatter/` | 自带 frontmatter（建议修复） | 智能体的 `AGENT.md` 开头带了从工具里抄来的 frontmatter（`tools`、`model` 等） |
 
 文中的令牌是编造的，不对应任何真实账号。修好它们的写法见 `../resources/`。

@@ -26,6 +26,7 @@
   "check.envtier.staging_level": "On staging the AI can at most read, but access.level is {{level}}. Use read or none.",
   "check.envtier.write_account_ai": "The write account {{user}} does not say ai: false, so on {{tier}} the AI could use it. Add ai: false; the AI uses the read-only account.",
   "check.envtier.write_tool": "The tool {{tool}} writes, and the MCP server is bound to {{env}} ({{tier}}), where the AI must not write. Remove the tool, or bind the server to a lower environment.",
+  "check.frontmatter.agent_entry": "{{file}} starts with front matter of its own ({{keys}}). The agent is delivered with front matter written from meta.yaml, so this block is left out and none of its keys reach an AI tool. Put the name and the description into meta.yaml (name, summary, when) and delete the block; settings for one tool, such as tools or model, are not carried over.",
   "check.injection.exfiltrate": "Asks to send credentials or key files somewhere.",
   "check.injection.hidden_char": "Contains the invisible character {{codepoint}}, which hides text from review.",
   "check.injection.ignore_instructions": "Asks the AI to ignore or override its earlier instructions.",

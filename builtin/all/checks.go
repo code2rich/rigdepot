@@ -10,6 +10,7 @@ import (
 	"github.com/code2rich/rigdepot/builtin/checks/envcreds"
 	"github.com/code2rich/rigdepot/builtin/checks/envref"
 	"github.com/code2rich/rigdepot/builtin/checks/envtier"
+	"github.com/code2rich/rigdepot/builtin/checks/frontmatter"
 	"github.com/code2rich/rigdepot/builtin/checks/injection"
 	"github.com/code2rich/rigdepot/builtin/checks/overlap"
 	"github.com/code2rich/rigdepot/builtin/checks/personalpath"
@@ -35,6 +36,7 @@ func init() {
 	check.Register(envcreds.New())
 	check.Register(envref.New())
 	check.Register(envtier.New())
+	check.Register(frontmatter.New())
 	check.Register(injection.New())
 	check.Register(overlap.New())
 	check.Register(personalpath.New())

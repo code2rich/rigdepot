@@ -26,6 +26,7 @@
   "check.envtier.staging_level": "预发环境 AI 最多只读，这里的 access.level 是 {{level}}。改成 read 或 none。",
   "check.envtier.write_account_ai": "写账号 {{user}} 没写 ai: false，在 {{tier}} 上 AI 可能用到它。加上 ai: false，AI 用只读账号。",
   "check.envtier.write_tool": "工具 {{tool}} 会写数据，而这个 MCP 绑定的 {{env}}（{{tier}}）不允许 AI 写。删掉这个工具，或者绑定更低级别的环境。",
+  "check.frontmatter.agent_entry": "{{file}} 开头自带 frontmatter（{{keys}}）。智能体下发时的 frontmatter 由 meta.yaml 生成，所以这一段会被去掉，里面的键都到不了 AI 工具。把名称和描述写进 meta.yaml（name、summary、when），删掉这一段；只对某个工具有效的设置（如 tools、model）不会带过去。",
   "check.injection.exfiltrate": "要求把凭证或密钥文件发到别处。",
   "check.injection.hidden_char": "含有看不见的字符 {{codepoint}}，会把文字藏起来躲过评审。",
   "check.injection.ignore_instructions": "要求 AI 忽略或推翻之前的指令。",

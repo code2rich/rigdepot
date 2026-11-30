@@ -34,6 +34,12 @@
 //  3. A skill of the same name that is the whole agent, marked with the explanation
 //     "agent.as_skill", in a tool with skills and no sub-agents (Codex).
 //
+// Every form starts with front matter written from meta.yaml. An entry that starts with front
+// matter of its own, as a tool's agent file copied in does, is delivered without it: a second
+// block would follow the first as text, its name and description would contradict meta.yaml,
+// and keys such as tools or model mean different things to different tools. The advisory check
+// rule frontmatter says so to the author.
+//
 // What the agent binds and the MCP servers it depends on are named in its instructions, and are
 // references the core checks (kind.Referrer). The environment resources the product design lets
 // an agent bind (databases, servers) are not in a repository and are not read yet.

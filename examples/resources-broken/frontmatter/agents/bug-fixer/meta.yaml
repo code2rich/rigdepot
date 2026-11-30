@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Rigdepot Authors
+
+name: 修缺陷的人
+summary: 从缺陷报告一直做到验证过的修复：复现、找根因、最小改动、回归测试
+stages: [develop, test]
+when: 要把一个缺陷从头到尾修好，而不只是解释原因时
+try: 让修缺陷的人把 214 号缺陷处理掉

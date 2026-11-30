@@ -225,6 +225,7 @@ export type MessageKey =
   | "check.envtier.staging_level"
   | "check.envtier.write_account_ai"
   | "check.envtier.write_tool"
+  | "check.frontmatter.agent_entry"
   | "check.injection.exfiltrate"
   | "check.injection.hidden_char"
   | "check.injection.ignore_instructions"
