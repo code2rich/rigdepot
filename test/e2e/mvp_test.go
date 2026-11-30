@@ -216,7 +216,7 @@ func TestMVPPath(t *testing.T) {
 		}
 		admin.call(http.MethodGet, "/api/v1/sources/"+source.ID, nil, http.StatusOK, &source)
 	}
-	if source.LastPull.Result != "ok" {
+	if source.LastPull.Result != "ok" || source.LastPull.Failed != 0 {
 		t.Fatalf("the pull: %+v\n%s", *source.LastPull, srv.log.String())
 	}
 
@@ -235,7 +235,10 @@ func TestMVPPath(t *testing.T) {
 	for _, r := range pending.Items {
 		imported[r.Code] = r
 	}
-	for _, code := range []string{"code-review", "unit-testing", "release-notes", "shop-checkout", "jira", "gitlab", "probe", "leaky"} {
+	for _, code := range []string{"code-review", "unit-testing", "release-notes", "shop-checkout", "jira", "gitlab", "probe", "leaky",
+		// The environments, servers and databases of the example, and its two database servers.
+		"shop-dev", "shop-test", "shop-staging", "pay-test", "shop-test-app", "shop-test-bastion", "shop-staging-app", "pay-test-app",
+		"shop-dev-mysql", "shop-test-mysql", "shop-staging-mysql", "pay-test-pg", "shop-test-db", "shop-staging-db"} {
 		r, ok := imported[code]
 		if !ok || r.Origin != "repo" || !r.HasDraft {
 			t.Errorf("%s was not imported as a draft: %+v", code, r)
@@ -708,21 +711,7 @@ func mvpRepository(t *testing.T, root, probe, dump string) (string, string) {
 	work := filepath.Join(root, "repo")
 	binary.CopyTree(t, filepath.Join(binary.Root(t), "examples", "resources"), work)
 	files := map[string]string{
-		brand.RepoConfig: `schema: 1
-name: Example resources
-locale: en
-defaults:
-  scope: org
-  policy: recommended
-  audience: rd
-products:
-  - { code: shop, name: Shop }
-secrets:
-  JIRA_API_TOKEN: { label: Jira API token }
-  GITLAB_TOKEN: { label: GitLab access token }
-  SHOP_TEST_API_TOKEN: { label: Shop test token }
-  PROBE_TOKEN: { label: Probe token }
-`,
+		brand.RepoConfig:                 mvpRepoConfig(t, work),
 		"skills/shop-checkout/SKILL.md":  "---\nname: shop-checkout\ndescription: Checks a change to the shop's checkout.\n---\n\nCheck the checkout steps one by one.\n",
 		"skills/shop-checkout/meta.yaml": "name: Checkout check\nsummary: Checks a change to the checkout\nscope: shop\npolicy: required\nwhen: When the checkout changes\n",
 		"mcp/probe.yaml": fmt.Sprintf(`meta:
@@ -768,6 +757,28 @@ server:
 	return base + "/resources.git", ca
 }
 
+// mvpRepoConfig is the example repository's rigdepot.yaml in dir, with its products, its
+// secrets (those of the environments among them) and the version of rgd it requires, in English
+// and with the probe's secret added.
+func mvpRepoConfig(t *testing.T, dir string) string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(dir, brand.RepoConfig))
+	if err != nil {
+		t.Fatal(err)
+	}
+	config := string(data)
+	at := strings.LastIndex(config, "\nsecrets:\n")
+	if !strings.Contains(config, "\nlocale: zh-CN\n") || at < 0 || !strings.HasSuffix(config, "\n") {
+		t.Fatalf("the example's %s is not of the shape this test adds to:\n%s", brand.RepoConfig, config)
+	}
+	for _, line := range strings.Split(config[at+len("\nsecrets:\n"):], "\n") {
+		if line != "" && !strings.HasPrefix(line, " ") && !strings.HasPrefix(line, "#") {
+			t.Fatalf("secrets: is not the last part of the example's %s: %q follows it", brand.RepoConfig, line)
+		}
+	}
+	return strings.Replace(config, "\nlocale: zh-CN\n", "\nlocale: en\n", 1) + "  PROBE_TOKEN: { label: Probe token }\n"
+}
+
 // gitHTTPS serves the repositories under dir over HTTPS on a loopback port with git's own
 // http-backend, the way a Git hosting service does, and returns the address and a file with the
 // server's certificate (for GIT_SSL_CAINFO).
@@ -795,13 +806,22 @@ func gitHTTPS(t *testing.T, dir string) (string, string) {
 	return "https://" + u.Host, ca
 }
 
+// fakeMCPTools names the variable that gives the stdio MCP server of fakeStdioMCP other tools
+// than whoami: their names, separated by commas.
+const fakeMCPTools = "E2E_FAKE_MCP_TOOLS"
+
 // fakeStdioMCP is the probe MCP server of TestMVPPath: it writes the environment it was started
 // with to dump, then answers on standard input and output with one tool, whoami, which says
-// which PROBE_TOKEN it got.
+// which PROBE_TOKEN it got. With fakeMCPTools set it has those tools instead, each of which
+// answers that it ran.
 func fakeStdioMCP(dump string) int {
 	if err := os.WriteFile(dump, []byte(strings.Join(os.Environ(), "\n")), 0o600); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
+	}
+	names := []string{"whoami"}
+	if v := os.Getenv(fakeMCPTools); v != "" {
+		names = strings.Split(v, ",")
 	}
 	in := bufio.NewScanner(os.Stdin)
 	in.Buffer(make([]byte, 0, 64<<10), 1<<20)
@@ -810,6 +830,7 @@ func fakeStdioMCP(dump string) int {
 		var m struct {
 			ID     json.RawMessage `json:"id"`
 			Method string          `json:"method"`
+			Params json.RawMessage `json:"params"`
 		}
 		if json.Unmarshal(in.Bytes(), &m) != nil || len(m.ID) == 0 {
 			continue
@@ -819,9 +840,23 @@ func fakeStdioMCP(dump string) int {
 		case "initialize":
 			result = map[string]any{"protocolVersion": "2025-06-18", "capabilities": map[string]any{"tools": map[string]any{}}, "serverInfo": map[string]any{"name": "probe", "version": "1"}}
 		case "tools/list":
-			result = map[string]any{"tools": []map[string]any{{"name": "whoami", "description": "Says which token it got.", "inputSchema": map[string]any{"type": "object"}}}}
+			tools := []map[string]any{}
+			for _, name := range names {
+				description := "Tool " + name + "."
+				if name == "whoami" {
+					description = "Says which token it got."
+				}
+				tools = append(tools, map[string]any{"name": name, "description": description, "inputSchema": map[string]any{"type": "object"}})
+			}
+			result = map[string]any{"tools": tools}
 		case "tools/call":
-			result = map[string]any{"content": []map[string]any{{"type": "text", "text": "token=" + os.Getenv("PROBE_TOKEN")}}}
+			var p struct{ Name string }
+			json.Unmarshal(m.Params, &p)
+			text := "token=" + os.Getenv("PROBE_TOKEN")
+			if p.Name != "whoami" {
+				text = p.Name + " ran"
+			}
+			result = map[string]any{"content": []map[string]any{{"type": "text", "text": text}}}
 		}
 		if err := out.Encode(map[string]any{"jsonrpc": "2.0", "id": m.ID, "result": result}); err != nil {
 			return 1
