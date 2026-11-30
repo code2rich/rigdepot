@@ -11,6 +11,8 @@
 
 Rigdepot is an open-source tool for software teams that use AI coding agents: it keeps the team's skills, MCP servers, workflows and agents in one Git repository and installs them into Claude Code, Codex and OpenCode on each person's computer, showing every change before it is written and undoing all of it on request. An optional self-hosted server adds access scopes, personal secrets, review, audit and feedback.
 
+<p align="center"><img src="docs/assets/demo.gif" alt="rgd sync --plan lists every file it would write into Claude Code, Codex and OpenCode; rgd sync writes them, rgd status checks them and rgd uninstall removes them again" width="900"></p>
+
 [![Release](https://img.shields.io/github/v/release/code2rich/rigdepot)](https://github.com/code2rich/rigdepot/releases/latest)
 [![License: Apache-2.0](https://img.shields.io/github/license/code2rich/rigdepot)](LICENSE)
 [![GitHub stars](https://img.shields.io/github/stars/code2rich/rigdepot?style=flat)](https://github.com/code2rich/rigdepot/stargazers)

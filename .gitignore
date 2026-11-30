@@ -9,6 +9,8 @@
 
 # Local development state: sandbox home, sample data, previews
 /.dev/
+# The video version of the README demo, rendered by docs/assets/demo.tape
+/docs/assets/demo.mp4
 
 # Dependencies
 node_modules/

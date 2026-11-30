@@ -11,6 +11,8 @@
 
 Rigdepot 是一个面向使用 AI 编码 Agent 的软件团队的开源工具：它把团队的 Skill、MCP、工作流和 Agent 放在一个 Git 仓库里，装进每个人电脑上的 Claude Code、Codex 和 OpenCode，写入之前先给你看每一处改动，要撤销时能全部撤回。可选的自部署服务端再加上权限范围、个人密钥、评审、审计和反馈。
 
+<p align="center"><img src="docs/assets/demo.gif" alt="rgd sync --plan 列出要写进 Claude Code、Codex 和 OpenCode 的每一处，rgd sync 写入，rgd status 核对，rgd uninstall 全部撤回" width="900"></p>
+
 [![Release](https://img.shields.io/github/v/release/code2rich/rigdepot)](https://github.com/code2rich/rigdepot/releases/latest)
 [![License: Apache-2.0](https://img.shields.io/github/license/code2rich/rigdepot)](LICENSE)
 [![GitHub stars](https://img.shields.io/github/stars/code2rich/rigdepot?style=flat)](https://github.com/code2rich/rigdepot/stargazers)
