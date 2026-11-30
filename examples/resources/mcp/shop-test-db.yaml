@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Rigdepot Authors
+
+meta:
+  name: 商城测试库（查询）
+  summary: 让 AI 查商城测试库，只读
+  scope: shop
+  policy: optional
+  stages: [develop, test]
+  when: 排查测试环境的订单、商品数据问题时
+  try: 查一下测试环境里 e2e- 开头、今天下的订单
+
+env: shop-test                   # 属于哪个环境；单一入口按它的级别管这些工具
+database: shop-test-mysql        # 是哪个库的通道；地址、库名要和那边写的一致
+
+server:
+  type: stdio
+  command: npx
+  args: ["-y", "@example/mysql-mcp@2.1.0", "--read-only"]
+  env:
+    MYSQL_HOST: mysql.shop-test.example.com
+    MYSQL_DATABASE: shop
+    MYSQL_USER: ai_ro
+    MYSQL_PASSWORD: "${secret:SHOP_TEST_DB_RO}"
+
+delivery: native
+
+tools:
+  - { name: query, summary: 执行一条查询, statement: sql }   # statement：装 SQL 的参数名
+  - { name: list_tables, summary: 列出表 }                    # 没标 writes、也没标 statement：测试环境里不给 AI
+  - { name: execute, summary: 执行写语句, writes: true }      # 写工具：测试环境里不给 AI

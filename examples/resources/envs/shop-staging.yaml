@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Rigdepot Authors
+
+meta:
+  name: 商城预发环境
+  summary: 和生产同配置，上线前最后一轮验证
+  scope: shop
+  stages: [test, ops]
+  maintainers: [xuran]
+
+tier: staging
+
+urls:
+  - { name: 买家端, url: https://shop-staging.example.com/ }
+
+depends:
+  - { env: pay-test, note: 预发下单仍走支付测试环境 }
+
+rules:
+  - 预发连的是生产的配置中心，不要改任何配置
+  - 验证用的订单下完立即在运营后台取消

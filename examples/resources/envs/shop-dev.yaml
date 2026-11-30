@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Rigdepot Authors
+
+meta:
+  name: 商城开发环境
+  summary: 商城开发联调用的共享环境，合并到 develop 分支后自动部署
+  scope: shop
+  stages: [develop]
+  maintainers: [xuran]
+
+tier: dev
+
+urls:
+  - { name: 运营后台, url: https://shop-dev.example.com/admin }
+  - { name: 接口文档, url: https://shop-dev.example.com/api/docs }
+
+rules:
+  - 开发环境大家共用，造的数据以自己的工号开头，方便认领
+  - 环境随 develop 分支随时重新部署，数据不保证留存

@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Rigdepot Authors
+
+meta:
+  name: 商城预发库
+  summary: 商城预发的业务库，数据是生产的脱敏副本
+  scope: shop
+  maintainers: [xuran]
+
+env: shop-staging
+engine: mysql
+version: "8.0"
+host: mysql.shop-staging.example.com
+port: 3306
+database: shop
+
+accounts:
+  read:
+    user: ai_ro
+    password: "${secret:SHOP_STAGING_DB_RO}"
+  write:                         # 预发的写账号必须写明 AI 不用
+    user: shop_app
+    ai: false
+
+notes:
+  - 每周一凌晨从生产同步一次脱敏数据，手机号和地址都是假的
+
+access:
+  level: none                    # 预发默认不给；最多申请到只读，而且限时

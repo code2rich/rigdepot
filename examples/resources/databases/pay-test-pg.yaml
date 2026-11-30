@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Rigdepot Authors
+
+meta:
+  name: 支付测试库
+  summary: 支付单、退款单和渠道流水
+  scope: pay
+  maintainers: [linqi]
+
+env: pay-test
+engine: postgres
+version: "16"
+host: pg.pay-test.example.com
+port: 5432
+database: pay
+
+accounts:
+  read:
+    user: ai_ro
+    password: "${secret:PAY_TEST_DB_RO}"
+
+notes:
+  - 支付单在 payments，退款单在 refunds，渠道的原始回调在 channel_events
+  - 金额是「分」，币种在 currency 字段
+  - 时间都是 UTC
+
+access:
+  level: read
+  max_rows: 100
+  timeout: 30s

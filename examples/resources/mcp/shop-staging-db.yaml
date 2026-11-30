@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Rigdepot Authors
+
+meta:
+  name: 商城预发库（查询）
+  summary: 让 AI 查商城预发库，只读；要先申请授权
+  scope: shop
+  policy: optional
+  stages: [test, ops]
+  when: 预发验证时要核对数据的时候
+
+env: shop-staging                # 预发：现在一个工具都不给 AI，等有了授权再按授权给
+database: shop-staging-mysql
+
+server:
+  type: stdio
+  command: npx
+  args: ["-y", "@example/mysql-mcp@2.1.0", "--read-only"]
+  env:
+    MYSQL_HOST: mysql.shop-staging.example.com
+    MYSQL_DATABASE: shop
+    MYSQL_USER: ai_ro
+    MYSQL_PASSWORD: "${secret:SHOP_STAGING_DB_RO}"
+
+delivery: native
+
+tools:                           # 绑定预发的 MCP 不能有写工具
+  - { name: query, summary: 执行一条查询, statement: sql }
+  - { name: list_tables, summary: 列出表 }

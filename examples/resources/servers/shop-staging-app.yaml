@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Rigdepot Authors
+
+meta:
+  name: 商城预发应用服务器
+  summary: 跑预发的 shop-api
+  scope: shop
+  maintainers: [xuran]
+
+env: shop-staging
+host: app01.shop-staging.example.com
+os: linux
+role: 应用服务器（shop-api）
+
+login:
+  method: ssh-cert
+  user: deploy
+
+paths:
+  - { path: /var/log/shop/, note: 应用日志，和测试环境的目录一样 }
+
+access:
+  level: none                    # 预发默认不给 AI；要看日志先申请只读

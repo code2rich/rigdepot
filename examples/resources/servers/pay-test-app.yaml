@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Rigdepot Authors
+
+meta:
+  name: 支付测试应用服务器
+  summary: 跑 pay-gateway 和对账任务
+  scope: pay
+  maintainers: [linqi]
+
+env: pay-test
+host: app01.pay-test.example.com
+os: linux
+role: 应用服务器（pay-gateway、对账任务）
+
+login:
+  method: ssh-cert               # 公司的 SSH 证书，不用登记口令
+  user: deploy
+
+paths:
+  - { path: /var/log/pay/gateway/, note: 网关日志，渠道的回调也记在这里 }
+  - { path: /var/log/pay/reconcile/, note: 对账任务的日志，每天 06:00 跑一次 }

@@ -4,6 +4,8 @@
 schema: 1
 name: 示例科技的 AI 资源
 locale: zh-CN
+requires:
+  rgd: ">=0.2.0"        # 用到了环境、服务器、数据库：旧的 rgd 不认 MCP 的 env，会把绑定预发的 MCP 当普通的下发
 
 defaults:
   scope: org
@@ -24,3 +26,34 @@ secrets:
   SHOP_TEST_API_TOKEN:
     label: 商城测试环境的接口令牌
     howto: 测试平台 → 我的令牌 → 新建
+  SHOP_DEV_DB_RO:
+    label: 商城开发库只读口令
+    shared: true
+    howto: 由商城开发环境的维护人在网页上填
+  SHOP_TEST_OPS_PASSWORD:
+    label: 商城测试环境运营管理员的口令
+    shared: true
+    howto: 由商城测试环境的维护人在网页上填
+  SHOP_TEST_BUYER_PASSWORD:
+    label: 商城测试环境普通买家的口令
+    shared: true
+    howto: 由商城测试环境的维护人在网页上填
+  SHOP_TEST_SSH_KEY:
+    label: 你自己登录商城测试服务器的 SSH 私钥
+    howto: 用你自己的 ~/.ssh 下的私钥；没有的话找运维开通
+  SHOP_TEST_DB_RO:
+    label: 商城测试库只读口令
+    shared: true
+    howto: 由商城测试环境的维护人在网页上填
+  SHOP_TEST_DB_RW:
+    label: 商城测试库读写口令（给人用，AI 不用）
+    shared: true
+    howto: 由商城测试环境的维护人在网页上填
+  PAY_TEST_DB_RO:
+    label: 支付测试库只读口令
+    shared: true
+    howto: 由支付测试环境的维护人在网页上填
+  SHOP_STAGING_DB_RO:
+    label: 商城预发库只读口令
+    shared: true
+    howto: 由商城预发环境的维护人在网页上填

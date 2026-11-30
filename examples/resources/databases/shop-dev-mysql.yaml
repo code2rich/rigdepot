@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Rigdepot Authors
+
+meta:
+  name: 商城开发库
+  summary: 商城开发环境的业务库，大家共用
+  scope: shop
+  maintainers: [xuran]
+
+env: shop-dev
+engine: mysql
+version: "8.0"
+host: mysql.shop-dev.example.com
+port: 3306
+database: shop
+
+accounts:
+  read:                          # 开发环境默认只读档，也要配只读账号
+    user: ai_ro
+    password: "${secret:SHOP_DEV_DB_RO}"
+
+notes:
+  - 表结构和测试库一致，随 develop 分支的迁移脚本变化

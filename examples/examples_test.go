@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -27,6 +28,8 @@ import (
 
 	_ "github.com/code2rich/rigdepot/builtin/all"
 	extcheck "github.com/code2rich/rigdepot/ext/check"
+	"github.com/code2rich/rigdepot/ext/kind"
+	"github.com/code2rich/rigdepot/ext/resource"
 	"github.com/code2rich/rigdepot/internal/check"
 	"github.com/code2rich/rigdepot/internal/cli"
 	"github.com/code2rich/rigdepot/internal/repoformat"
@@ -93,7 +96,10 @@ func TestResourcesPassEveryRule(t *testing.T) {
 		codes = append(codes, r.Ref.String())
 	}
 	want := []string{"agent/backend-developer", "workflow/change-to-merge", "skill/code-review", "knowledge/eng-handbook",
-		"mcp/gitlab", "mcp/jira", "skill/release-notes", "skill/unit-testing"} // by code
+		"mcp/gitlab", "mcp/jira", "env/pay-test", "server/pay-test-app", "database/pay-test-pg", "skill/release-notes",
+		"env/shop-dev", "database/shop-dev-mysql", "env/shop-staging", "server/shop-staging-app", "mcp/shop-staging-db",
+		"database/shop-staging-mysql", "env/shop-test", "server/shop-test-app", "server/shop-test-bastion", "mcp/shop-test-db",
+		"database/shop-test-mysql", "skill/unit-testing"} // by code
 	if !slices.Equal(codes, want) {
 		t.Errorf("resources = %v, want %v", codes, want)
 	}
@@ -113,6 +119,70 @@ func TestResourcesPassEveryRule(t *testing.T) {
 		if !ran[rule.ID()] {
 			t.Errorf("no example resource is of a kind the rule %q checks", rule.ID())
 		}
+	}
+}
+
+// The example repository describes environments the way the tests downstream need them: one of
+// each tier but production (production is registered on the web, so that its addresses stay out
+// of Git), each with a server or a database, and two MCP servers that are the channels of a
+// database, one bound to a test environment with a tool that writes, one bound to staging.
+func TestResourcesDescribeEnvironments(t *testing.T) {
+	repo, err := repoformat.Read(os.DirFS("resources"), repoformat.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tiers := map[string]resource.Tier{}
+	var entries []kind.MapEntry
+	type channel struct {
+		env, database string
+		writes        bool
+	}
+	channels := map[string]channel{}
+	for _, res := range repo.Resources {
+		switch spec := res.Spec.(type) {
+		case kind.Mapper:
+			e := spec.MapEntry()
+			entries = append(entries, e)
+			if e.Env != nil {
+				tiers[e.Code] = e.Env.Tier
+			}
+		case kind.Connector:
+			c := spec.Connection()
+			if c.Environment == "" {
+				continue
+			}
+			ch := channel{env: c.Environment, database: c.Database}
+			for _, tool := range c.Tools {
+				ch.writes = ch.writes || tool.Writes
+			}
+			channels[res.Ref.Code] = ch
+		}
+	}
+	want := map[string]resource.Tier{"shop-dev": resource.TierDev, "shop-test": resource.TierTest,
+		"pay-test": resource.TierTest, "shop-staging": resource.TierStaging}
+	if !maps.Equal(tiers, want) {
+		t.Errorf("environments %v, want %v", tiers, want)
+	}
+	used := map[string]bool{}
+	for _, e := range entries {
+		switch {
+		case e.Server != nil:
+			used[e.Server.Env] = true
+		case e.Database != nil:
+			used[e.Database.Env] = true
+		}
+	}
+	for env := range want {
+		if !used[env] {
+			t.Errorf("%s has neither a server nor a database", env)
+		}
+	}
+	wantChannels := map[string]channel{
+		"shop-test-db":    {env: "shop-test", database: "shop-test-mysql", writes: true},
+		"shop-staging-db": {env: "shop-staging", database: "shop-staging-mysql"},
+	}
+	if !maps.Equal(channels, wantChannels) {
+		t.Errorf("channels %+v, want %+v", channels, wantChannels)
 	}
 }
 
@@ -355,7 +425,7 @@ func TestRgdCheck(t *testing.T) {
 	if rules, lines := findingsOf(doc); code != 0 || len(rules) != 0 {
 		t.Errorf("rgd check resources: exit code %d, findings:\n%s", code, strings.Join(lines, "\n"))
 	}
-	if s := doc["summary"].(map[string]any); s["resources"] != 8.0 || s["passed"] != true || s["notices"] != 0.0 {
+	if s := doc["summary"].(map[string]any); s["resources"] != 22.0 || s["passed"] != true || s["notices"] != 0.0 {
 		t.Errorf("summary %v", s)
 	}
 	if !strings.Contains(text, "Nothing to fix.") {

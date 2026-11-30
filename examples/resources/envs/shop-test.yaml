@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Rigdepot Authors
+
+meta:
+  name: 商城测试环境
+  summary: 商城的集成测试环境，每天 02:00 从主干自动部署
+  scope: shop
+  stages: [develop, test, ops]
+  maintainers: [xuran]
+
+tier: test
+
+urls:
+  - { name: 运营后台, url: https://shop-test.example.com/admin }
+  - { name: 买家端, url: https://shop-test.example.com/ }
+  - { name: 接口文档, url: https://shop-test.example.com/api/docs, note: 需要先登录运营后台 }
+
+accounts:                        # 共用的测试账号；口令只写引用，值由维护人在网页上填
+  - name: 运营管理员
+    user: ops-admin
+    password: "${secret:SHOP_TEST_OPS_PASSWORD}"
+  - name: 普通买家
+    user: buyer-01
+    password: "${secret:SHOP_TEST_BUYER_PASSWORD}"
+
+depends:
+  - { env: pay-test, note: 下单走支付测试环境 }
+  - { name: 短信网关沙箱, url: https://sms-sandbox.example.com, note: 验证码固定 000000 }
+
+rules:
+  - 测试数据一律以 e2e- 开头，用完自己清理
+  - 每天 02:00–02:10 重新部署，期间不可用，别把这段时间的报错当缺陷
+  - 不要在服务器上手改文件，改动走流水线

@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Rigdepot Authors
+
+meta:
+  name: 支付测试环境
+  summary: 支付的测试环境，对接各支付渠道的沙箱
+  scope: pay
+  stages: [develop, test]
+  maintainers: [linqi]
+
+tier: test
+
+urls:
+  - { name: 支付管理后台, url: https://pay-test.example.com/admin }
+  - { name: 接口文档, url: https://pay-test.example.com/api/docs }
+
+depends:
+  - { name: 支付渠道沙箱, url: https://sandbox.pay-channel.example.com, note: 测试卡号见沙箱首页，金额以 0.01 元为单位 }
+
+rules:
+  - 只用沙箱的测试卡，不要填真实的卡号和身份证号
+  - 回调地址固定，不要在沙箱后台改

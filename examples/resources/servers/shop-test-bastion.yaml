@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Rigdepot Authors
+
+meta:
+  name: 商城测试跳板机
+  summary: 进商城测试环境的入口，上面不跑业务
+  scope: shop
+  maintainers: [xuran]
+
+env: shop-test
+host: bastion.shop-test.example.com
+os: linux
+role: 跳板机
+
+login:
+  method: ssh-key
+  user: deploy
+  key: "${secret:SHOP_TEST_SSH_KEY}"
+
+access:
+  level: none                    # 只是过路，AI 不用在上面看什么
