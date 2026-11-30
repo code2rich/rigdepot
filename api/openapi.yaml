@@ -4140,23 +4140,35 @@ components:
       type: object
       required: [name, url]
       properties:
-        name: { type: string, description: 'What it is: admin console, API docs…' }
-        url: { type: string, format: uri }
+        name: { type: string, minLength: 1, description: 'What it is: admin console, API docs…' }
+        url: { $ref: '#/components/schemas/EnvAddress' }
+        note: { type: string }
+    EnvAddress:
+      type: string
+      description: An http or https address. A user name and password in it are a literal secret, which is refused.
+      pattern: '^https?://[^\s/?#]+'
+      example: https://shop-test.example.com/admin
+    EnvHost:
+      type: string
+      description: A host name or address, without a scheme, a user name or a port.
+      pattern: '^[^\s/@]+$'
+      example: app01.shop-test.example.com
     EnvAccount:
       type: object
       description: A shared test account of the environment. Personal accounts are never registered.
       required: [name, user]
       properties:
-        name: { type: string }
-        user: { type: string }
+        name: { type: string, minLength: 1 }
+        user: { type: string, minLength: 1 }
         password: { $ref: '#/components/schemas/SecretRef' }
+        note: { type: string }
     EnvDependency:
       type: object
-      description: 'Something the environment depends on: another environment (`env`), or something outside the repository (`name` and `url`).'
+      description: 'Something the environment depends on: another environment (`env`), or something outside the repository (`name`, usually with `url`). Exactly one of `env` and `name`.'
       properties:
         env: { $ref: '#/components/schemas/ResourceCode' }
-        name: { type: string }
-        url: { type: string, format: uri }
+        name: { type: string, minLength: 1 }
+        url: { $ref: '#/components/schemas/EnvAddress' }
         note: { type: string }
     EnvDefinition:
       type: object
@@ -4167,7 +4179,7 @@ components:
         urls: { type: array, items: { $ref: '#/components/schemas/EnvUrl' } }
         accounts: { type: array, items: { $ref: '#/components/schemas/EnvAccount' } }
         depends: { type: array, items: { $ref: '#/components/schemas/EnvDependency' } }
-        rules: { type: array, description: 'Rules for the AI, in plain words. They are copied into the environment map; they are not enforced.', items: { type: string } }
+        rules: { type: array, description: 'Rules for the AI, in plain words. They are copied into the environment map; they are not enforced.', items: { type: string, minLength: 1 } }
     ServerOS:
       type: string
       enum: [linux, windows, macos]
@@ -4179,28 +4191,28 @@ components:
       required: [method]
       properties:
         method: { $ref: '#/components/schemas/ServerLoginMethod' }
-        user: { type: string }
+        user: { type: string, minLength: 1 }
         key: { $ref: '#/components/schemas/SecretRef' }
         password: { $ref: '#/components/schemas/SecretRef' }
     ServerPath:
       type: object
       required: [path]
       properties:
-        path: { type: string }
+        path: { type: string, minLength: 1 }
         note: { type: string }
     ServerAccess:
       type: object
       description: How far the AI may go on the server through Rigdepot. Takes effect from the access module on; until then it is only described.
       properties:
         level: { type: string, enum: [none, read, exec], description: 'Absent: the default for the tier.' }
-        allow: { type: array, description: 'Commands allowed at `read`; may narrow the built-in list, never widen it.', items: { type: string } }
+        allow: { type: array, uniqueItems: true, description: 'Commands allowed at `read`, by name; may narrow the built-in list, never widen it.', items: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._+-]*$' } }
     ServerDefinition:
       type: object
       description: 'The definition of a server (`servers/<code>.yaml` without `meta`).'
       required: [env, host]
       properties:
         env: { $ref: '#/components/schemas/ResourceCode' }
-        host: { type: string }
+        host: { $ref: '#/components/schemas/EnvHost' }
         os: { $ref: '#/components/schemas/ServerOS' }
         role: { type: string }
         via: { $ref: '#/components/schemas/ResourceCode' }
@@ -4214,7 +4226,7 @@ components:
       type: object
       required: [user]
       properties:
-        user: { type: string }
+        user: { type: string, minLength: 1 }
         password: { $ref: '#/components/schemas/SecretRef' }
         ai: { type: boolean, description: '`false` - only people use this account; the AI never does.' }
     DatabaseAccounts:
@@ -4228,21 +4240,21 @@ components:
       properties:
         level: { type: string, enum: [none, read, write], description: 'Absent: the default for the tier.' }
         max_rows: { type: integer, minimum: 1, description: The most rows one query returns. }
-        timeout: { type: string, pattern: '^[0-9]+(ms|s|m)$', description: 'How long one query may run, such as `30s`.' }
+        timeout: { type: string, pattern: '^[1-9][0-9]*(ms|s|m|h)$', description: 'How long one statement may run, such as `30s` or `2m`.' }
     DatabaseDefinition:
       type: object
-      description: 'The definition of a database (`databases/<code>.yaml` without `meta`).'
+      description: 'The definition of a database (`databases/<code>.yaml` without `meta`). An engine other than `postgres` and `mysql` only takes `access.level: none`.'
       required: [env, engine]
       properties:
         env: { $ref: '#/components/schemas/ResourceCode' }
         engine: { $ref: '#/components/schemas/DatabaseEngine' }
-        version: { type: string }
-        host: { type: string }
+        version: { type: string, minLength: 1, description: 'As text: `"8.0"`, not `8.0`.' }
+        host: { $ref: '#/components/schemas/EnvHost' }
         port: { type: integer, minimum: 1, maximum: 65535 }
-        database: { type: string }
+        database: { type: string, minLength: 1 }
         via: { $ref: '#/components/schemas/ResourceCode' }
         accounts: { $ref: '#/components/schemas/DatabaseAccounts' }
-        notes: { type: array, description: Notes on the tables for the AI., items: { type: string } }
+        notes: { type: array, description: Notes on the tables for the AI., items: { type: string, minLength: 1 } }
         access: { $ref: '#/components/schemas/DatabaseAccess' }
     EnvMyAccess:
       type: object
@@ -4266,6 +4278,13 @@ components:
             `forbidden` - the AI must never connect (every `prod` entry).
         level: { type: string, enum: [read, write, exec], description: Present with `allowed` and `needs_secret`. }
         missing_secrets: { type: array, description: 'With `needs_secret`, what to set.', items: { $ref: '#/components/schemas/SecretName' } }
+    EnvMapLink:
+      type: object
+      description: A named address.
+      required: [name, url]
+      properties:
+        name: { type: string }
+        url: { type: string }
     EnvMapAccount:
       type: object
       description: A shared test account, by name only.
@@ -4283,7 +4302,7 @@ components:
         scope: { $ref: '#/components/schemas/Scope' }
         origin: { $ref: '#/components/schemas/Origin' }
         tier: { $ref: '#/components/schemas/EnvTier' }
-        urls: { type: array, items: { $ref: '#/components/schemas/EnvUrl' } }
+        urls: { type: array, items: { $ref: '#/components/schemas/EnvMapLink' } }
         accounts: { type: array, items: { $ref: '#/components/schemas/EnvMapAccount' } }
         depends: { type: array, items: { $ref: '#/components/schemas/EnvDependency' } }
         rules: { type: array, items: { type: string } }
@@ -4306,7 +4325,7 @@ components:
         origin: { $ref: '#/components/schemas/Origin' }
         env: { $ref: '#/components/schemas/ResourceCode' }
         tier: { $ref: '#/components/schemas/EnvTier' }
-        host: { type: string }
+        host: { $ref: '#/components/schemas/EnvHost' }
         os: { $ref: '#/components/schemas/ServerOS' }
         role: { type: string }
         via: { $ref: '#/components/schemas/ResourceCode' }
@@ -4339,7 +4358,7 @@ components:
         tier: { $ref: '#/components/schemas/EnvTier' }
         engine: { $ref: '#/components/schemas/DatabaseEngine' }
         version: { type: string }
-        host: { type: string }
+        host: { $ref: '#/components/schemas/EnvHost' }
         port: { type: integer, minimum: 1, maximum: 65535 }
         database: { type: string }
         via: { $ref: '#/components/schemas/ResourceCode' }

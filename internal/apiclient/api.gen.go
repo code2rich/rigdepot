@@ -1512,7 +1512,7 @@ type DatabaseAccess struct {
 	// MaxRows The most rows one query returns.
 	MaxRows *int `json:"max_rows,omitempty"`
 
-	// Timeout How long one query may run, such as `30s`.
+	// Timeout How long one statement may run, such as `30s` or `2m`.
 	Timeout *string `json:"timeout,omitempty"`
 }
 
@@ -1540,7 +1540,7 @@ type DatabaseAccounts struct {
 	Write *DatabaseAccount `json:"write,omitempty"`
 }
 
-// DatabaseDefinition The definition of a database (`databases/<code>.yaml` without `meta`).
+// DatabaseDefinition The definition of a database (`databases/<code>.yaml` without `meta`). An engine other than `postgres` and `mysql` only takes `access.level: none`.
 type DatabaseDefinition struct {
 	// Access How far the AI may go on the database through Rigdepot. Takes effect from the access module on; until then it is only described.
 	Access   *DatabaseAccess   `json:"access,omitempty"`
@@ -1551,13 +1551,19 @@ type DatabaseDefinition struct {
 	// Env A resource's code. Lower-case letters, digits and single hyphens; permanent once published.
 	//
 	// Example: unit-testing
-	Env  ResourceCode `json:"env"`
-	Host *string      `json:"host,omitempty"`
+	Env ResourceCode `json:"env"`
+
+	// Host A host name or address, without a scheme, a user name or a port.
+	//
+	// Example: app01.shop-test.example.com
+	Host *EnvHost `json:"host,omitempty"`
 
 	// Notes Notes on the tables for the AI.
-	Notes   *[]string `json:"notes,omitempty"`
-	Port    *int      `json:"port,omitempty"`
-	Version *string   `json:"version,omitempty"`
+	Notes *[]string `json:"notes,omitempty"`
+	Port  *int      `json:"port,omitempty"`
+
+	// Version As text: `"8.0"`, not `8.0`.
+	Version *string `json:"version,omitempty"`
 
 	// Via A resource's code. Lower-case letters, digits and single hyphens; permanent once published.
 	//
@@ -1840,7 +1846,8 @@ type DraftDiff struct {
 
 // EnvAccount A shared test account of the environment. Personal accounts are never registered.
 type EnvAccount struct {
-	Name string `json:"name"`
+	Name string  `json:"name"`
+	Note *string `json:"note,omitempty"`
 
 	// Password A whole `${secret:NAME}` reference to a secret, the only way a
 	// password or key is written in an environment, server or database. Its
@@ -1851,6 +1858,11 @@ type EnvAccount struct {
 	Password *SecretRef `json:"password,omitempty"`
 	User     string     `json:"user"`
 }
+
+// EnvAddress An http or https address. A user name and password in it are a literal secret, which is refused.
+//
+// Example: https://shop-test.example.com/admin
+type EnvAddress = string
 
 // EnvDefinition The definition of an environment (`envs/<code>.yaml` without `meta`).
 type EnvDefinition struct {
@@ -1866,7 +1878,7 @@ type EnvDefinition struct {
 	Urls *[]EnvUrl `json:"urls,omitempty"`
 }
 
-// EnvDependency Something the environment depends on: another environment (`env`), or something outside the repository (`name` and `url`).
+// EnvDependency Something the environment depends on: another environment (`env`), or something outside the repository (`name`, usually with `url`). Exactly one of `env` and `name`.
 type EnvDependency struct {
 	// Env A resource's code. Lower-case letters, digits and single hyphens; permanent once published.
 	//
@@ -1874,8 +1886,17 @@ type EnvDependency struct {
 	Env  *ResourceCode `json:"env,omitempty"`
 	Name *string       `json:"name,omitempty"`
 	Note *string       `json:"note,omitempty"`
-	Url  *string       `json:"url,omitempty"`
+
+	// Url An http or https address. A user name and password in it are a literal secret, which is refused.
+	//
+	// Example: https://shop-test.example.com/admin
+	Url *EnvAddress `json:"url,omitempty"`
 }
+
+// EnvHost A host name or address, without a scheme, a user name or a port.
+//
+// Example: app01.shop-test.example.com
+type EnvHost = string
 
 // EnvMap defines model for EnvMap.
 type EnvMap struct {
@@ -1909,8 +1930,12 @@ type EnvMapDatabase struct {
 	// Env A resource's code. Lower-case letters, digits and single hyphens; permanent once published.
 	//
 	// Example: unit-testing
-	Env  ResourceCode `json:"env"`
-	Host *string      `json:"host,omitempty"`
+	Env ResourceCode `json:"env"`
+
+	// Host A host name or address, without a scheme, a user name or a port.
+	//
+	// Example: app01.shop-test.example.com
+	Host *EnvHost `json:"host,omitempty"`
 
 	// MyAccess What the caller can do with an entry. For a server or a database it
 	// follows from the tier, the entry's own level, its channels and the
@@ -1988,8 +2013,14 @@ type EnvMapEnv struct {
 
 	// Tier How careful the AI must be with an environment, and everything in it.
 	// A fixed list: checks and the single entry decide by it.
-	Tier EnvTier  `json:"tier"`
-	Urls []EnvUrl `json:"urls"`
+	Tier EnvTier      `json:"tier"`
+	Urls []EnvMapLink `json:"urls"`
+}
+
+// EnvMapLink A named address.
+type EnvMapLink struct {
+	Name string `json:"name"`
+	Url  string `json:"url"`
 }
 
 // EnvMapServer defines model for EnvMapServer.
@@ -2005,8 +2036,12 @@ type EnvMapServer struct {
 	// Env A resource's code. Lower-case letters, digits and single hyphens; permanent once published.
 	//
 	// Example: unit-testing
-	Env  ResourceCode `json:"env"`
-	Host string       `json:"host"`
+	Env ResourceCode `json:"env"`
+
+	// Host A host name or address, without a scheme, a user name or a port.
+	//
+	// Example: app01.shop-test.example.com
+	Host EnvHost `json:"host"`
 
 	// Login How people sign in, without the key or password.
 	Login *EnvMapServerLogin `json:"login,omitempty"`
@@ -2086,8 +2121,13 @@ type EnvTier string
 // EnvUrl defines model for EnvUrl.
 type EnvUrl struct {
 	// Name What it is: admin console, API docs…
-	Name string `json:"name"`
-	Url  string `json:"url"`
+	Name string  `json:"name"`
+	Note *string `json:"note,omitempty"`
+
+	// Url An http or https address. A user name and password in it are a literal secret, which is refused.
+	//
+	// Example: https://shop-test.example.com/admin
+	Url EnvAddress `json:"url"`
 }
 
 // Etag The object's current ETag; send it in `If-Match` to change the object.
@@ -3117,7 +3157,7 @@ type SemVer = string
 
 // ServerAccess How far the AI may go on the server through Rigdepot. Takes effect from the access module on; until then it is only described.
 type ServerAccess struct {
-	// Allow Commands allowed at `read`; may narrow the built-in list, never widen it.
+	// Allow Commands allowed at `read`, by name; may narrow the built-in list, never widen it.
 	Allow *[]string `json:"allow,omitempty"`
 
 	// Level Absent: the default for the tier.
@@ -3135,8 +3175,12 @@ type ServerDefinition struct {
 	// Env A resource's code. Lower-case letters, digits and single hyphens; permanent once published.
 	//
 	// Example: unit-testing
-	Env   ResourceCode  `json:"env"`
-	Host  string        `json:"host"`
+	Env ResourceCode `json:"env"`
+
+	// Host A host name or address, without a scheme, a user name or a port.
+	//
+	// Example: app01.shop-test.example.com
+	Host  EnvHost       `json:"host"`
 	Login *ServerLogin  `json:"login,omitempty"`
 	Os    *ServerOS     `json:"os,omitempty"`
 	Paths *[]ServerPath `json:"paths,omitempty"`

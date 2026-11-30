@@ -2816,21 +2816,31 @@ export interface components {
         EnvUrl: {
             /** @description What it is: admin console, API docs… */
             name: string;
-            /** Format: uri */
-            url: string;
+            url: components["schemas"]["EnvAddress"];
+            note?: string;
         };
+        /**
+         * @description An http or https address. A user name and password in it are a literal secret, which is refused.
+         * @example https://shop-test.example.com/admin
+         */
+        EnvAddress: string;
+        /**
+         * @description A host name or address, without a scheme, a user name or a port.
+         * @example app01.shop-test.example.com
+         */
+        EnvHost: string;
         /** @description A shared test account of the environment. Personal accounts are never registered. */
         EnvAccount: {
             name: string;
             user: string;
             password?: components["schemas"]["SecretRef"];
+            note?: string;
         };
-        /** @description Something the environment depends on: another environment (`env`), or something outside the repository (`name` and `url`). */
+        /** @description Something the environment depends on: another environment (`env`), or something outside the repository (`name`, usually with `url`). Exactly one of `env` and `name`. */
         EnvDependency: {
             env?: components["schemas"]["ResourceCode"];
             name?: string;
-            /** Format: uri */
-            url?: string;
+            url?: components["schemas"]["EnvAddress"];
             note?: string;
         };
         /** @description The definition of an environment (`envs/<code>.yaml` without `meta`). */
@@ -2863,13 +2873,13 @@ export interface components {
              * @enum {string}
              */
             level?: "none" | "read" | "exec";
-            /** @description Commands allowed at `read`; may narrow the built-in list, never widen it. */
+            /** @description Commands allowed at `read`, by name; may narrow the built-in list, never widen it. */
             allow?: string[];
         };
         /** @description The definition of a server (`servers/<code>.yaml` without `meta`). */
         ServerDefinition: {
             env: components["schemas"]["ResourceCode"];
-            host: string;
+            host: components["schemas"]["EnvHost"];
             os?: components["schemas"]["ServerOS"];
             role?: string;
             via?: components["schemas"]["ResourceCode"];
@@ -2898,15 +2908,16 @@ export interface components {
             level?: "none" | "read" | "write";
             /** @description The most rows one query returns. */
             max_rows?: number;
-            /** @description How long one query may run, such as `30s`. */
+            /** @description How long one statement may run, such as `30s` or `2m`. */
             timeout?: string;
         };
-        /** @description The definition of a database (`databases/<code>.yaml` without `meta`). */
+        /** @description The definition of a database (`databases/<code>.yaml` without `meta`). An engine other than `postgres` and `mysql` only takes `access.level: none`. */
         DatabaseDefinition: {
             env: components["schemas"]["ResourceCode"];
             engine: components["schemas"]["DatabaseEngine"];
+            /** @description As text: `"8.0"`, not `8.0`. */
             version?: string;
-            host?: string;
+            host?: components["schemas"]["EnvHost"];
             port?: number;
             database?: string;
             via?: components["schemas"]["ResourceCode"];
@@ -2941,6 +2952,11 @@ export interface components {
             /** @description With `needs_secret`, what to set. */
             missing_secrets?: components["schemas"]["SecretName"][];
         };
+        /** @description A named address. */
+        EnvMapLink: {
+            name: string;
+            url: string;
+        };
         /** @description A shared test account, by name only. */
         EnvMapAccount: {
             name: string;
@@ -2953,7 +2969,7 @@ export interface components {
             scope: components["schemas"]["Scope"];
             origin?: components["schemas"]["Origin"];
             tier: components["schemas"]["EnvTier"];
-            urls: components["schemas"]["EnvUrl"][];
+            urls: components["schemas"]["EnvMapLink"][];
             accounts: components["schemas"]["EnvMapAccount"][];
             depends: components["schemas"]["EnvDependency"][];
             rules: string[];
@@ -2972,7 +2988,7 @@ export interface components {
             origin?: components["schemas"]["Origin"];
             env: components["schemas"]["ResourceCode"];
             tier: components["schemas"]["EnvTier"];
-            host: string;
+            host: components["schemas"]["EnvHost"];
             os?: components["schemas"]["ServerOS"];
             role?: string;
             via?: components["schemas"]["ResourceCode"];
@@ -3001,7 +3017,7 @@ export interface components {
             tier: components["schemas"]["EnvTier"];
             engine: components["schemas"]["DatabaseEngine"];
             version?: string;
-            host?: string;
+            host?: components["schemas"]["EnvHost"];
             port?: number;
             database?: string;
             via?: components["schemas"]["ResourceCode"];
