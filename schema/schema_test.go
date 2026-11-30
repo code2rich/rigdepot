@@ -15,6 +15,7 @@ import (
 	"reflect"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -24,6 +25,7 @@ import (
 	"go.yaml.in/yaml/v4"
 
 	"github.com/code2rich/rigdepot/ext/adapter"
+	extkind "github.com/code2rich/rigdepot/ext/kind"
 	"github.com/code2rich/rigdepot/ext/resource"
 	"github.com/code2rich/rigdepot/internal/testenv"
 )
@@ -419,11 +421,19 @@ func fixtureFiles(t *testing.T, dir string) []string {
 	return files
 }
 
-// dig follows keys into a schema.
+// dig follows keys into a schema; a key into a list is an index.
 func dig(t *testing.T, doc map[string]any, keys ...string) any {
 	t.Helper()
 	var cur any = doc
 	for i, key := range keys {
+		if list, ok := cur.([]any); ok {
+			n, err := strconv.Atoi(key)
+			if err != nil || n < 0 || n >= len(list) {
+				t.Fatalf("schema has nothing at /%s", strings.Join(keys[:i+1], "/"))
+			}
+			cur = list[n]
+			continue
+		}
 		obj, ok := cur.(map[string]any)
 		if !ok {
 			t.Fatalf("schema has no object at /%s", strings.Join(keys[:i], "/"))
@@ -500,6 +510,31 @@ func TestSchemasAgreeWithTheGoTypes(t *testing.T) {
 		{"skill layouts", dig(t, profile, "properties", "skills", "properties", "layout", "enum"),
 			[]string{adapter.LayoutDir}},
 	}
+	env := readSchema(t, kindDir+"/env.schema.json")
+	server := readSchema(t, kindDir+"/server.schema.json")
+	database := readSchema(t, kindDir+"/database.schema.json")
+	var tiers []string
+	for _, tier := range resource.Tiers() {
+		tiers = append(tiers, string(tier))
+	}
+	enums = append(enums, []struct {
+		what string
+		got  any
+		want []string
+	}{
+		{"tiers", dig(t, env, "properties", "tier", "enum"), tiers},
+		{"server levels", dig(t, server, "properties", "access", "properties", "level", "enum"),
+			[]string{string(extkind.LevelNone), string(extkind.LevelRead), string(extkind.LevelExec)}},
+		{"database levels", dig(t, database, "properties", "access", "properties", "level", "enum"),
+			[]string{string(extkind.LevelNone), string(extkind.LevelRead), string(extkind.LevelWrite)}},
+		{"database engines", dig(t, database, "properties", "engine", "enum"),
+			[]string{extkind.EnginePostgres, extkind.EngineMySQL, extkind.EngineSQLite, extkind.EngineRedis, extkind.EngineMongoDB, extkind.EngineOther}},
+		// Only the engines whose statements can be classified may have a level above none.
+		{"engines with a level", dig(t, database, "allOf", "0", "if", "not", "properties", "engine", "enum"),
+			[]string{extkind.EnginePostgres, extkind.EngineMySQL}},
+		{"the level of the others", []any{dig(t, database, "allOf", "0", "then", "properties", "access", "properties", "level", "const")},
+			[]string{string(extkind.LevelNone)}},
+	}...)
 	for _, e := range enums {
 		want := slices.Clone(e.want)
 		sort.Strings(want)
