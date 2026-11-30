@@ -52,6 +52,9 @@ type Status struct {
 	// Pending are the targets the source wants that are not there yet, and the targets whose
 	// name the person's own things already have.
 	Pending []Item
+	// LastSource is where the resources came from at the last sync, as the manifest records it;
+	// nil when nothing was synced yet. Status shows it when no source was given this time.
+	LastSource *manifest.Source
 }
 
 // Drift reports whether any entry was changed or deleted on this computer, or could not be read.
@@ -89,6 +92,7 @@ func (e *Engine) Status(ctx context.Context, st *desired.State, opt Options) (*S
 	if err != nil {
 		return nil, err
 	}
+	out.LastSource = m.Source
 	tools, err := e.detect(ctx)
 	if err != nil {
 		return nil, err

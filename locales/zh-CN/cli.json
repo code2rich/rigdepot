@@ -429,6 +429,8 @@
   "status.group.unreadable": "读不了：状态未知",
   "status.hint.deleted": "要放回：{{command}}",
   "status.hint.modified": "要覆盖（会留一份你的版本）：{{command}}",
+  "status.last_source": "上次从 {{source}} 同步，但没有配置它：只和写入时比较",
+  "status.last_source_hint": "要和它比较：「{{command}}」。以后都用它：「{{cli}} config set {{key}} {{source}}」。",
   "status.no_diff": "和仓库期望的没有差别。",
   "status.no_source": "没有配置资源仓库：只和写入时比较",
   "status.no_such_resource": "不知道 {{resource}}：既没装，仓库里也没有。",

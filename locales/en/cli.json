@@ -429,6 +429,8 @@
   "status.group.unreadable": "Cannot be read: state unknown",
   "status.hint.deleted": "to put it back: {{command}}",
   "status.hint.modified": "to overwrite it (your version is kept): {{command}}",
+  "status.last_source": "Last synced from {{source}}, which is not configured: compared with what was written only",
+  "status.last_source_hint": "To compare with it: \"{{command}}\". To use it every time: \"{{cli}} config set {{key}} {{source}}\".",
   "status.no_diff": "Nothing differs from what the repository wants.",
   "status.no_source": "No resource repository configured: compared with what was written only",
   "status.no_such_resource": "Nothing is known about {{resource}}: it is neither installed nor in the repository.",

@@ -18,7 +18,8 @@ import (
 // lists.
 func TestStatusAndDrift(t *testing.T) {
 	w := newWorld(t)
-	w.must(cliout.ExitOK, "status") // nothing written, no repository: nothing to say
+	r0 := w.must(cliout.ExitOK, "status") // nothing written, no repository: nothing to say
+	inOrder(t, r0.stdout, "No resource repository configured: compared with what was written only")
 	w.sync(cliout.ExitOK, "--yes-global")
 	r := w.must(cliout.ExitOK, "status", "--repo", w.repo)
 	inOrder(t, r.stdout, "Resource repository: ", "4 places written by rgd · 4 as written", "Installed", shown(unitDir)+"/")
@@ -38,8 +39,15 @@ func TestStatusAndDrift(t *testing.T) {
 	if err := os.RemoveAll(w.path(reviewDir)); err != nil {
 		t.Fatal(err)
 	}
+	// No repository configured, but the last sync named one: status says which, and how to
+	// compare with it, instead of that there is none.
 	r = w.must(cliout.ExitPending, "status")
-	inOrder(t, r.stdout, "No resource repository configured", "Changed on this computer", "Deleted on this computer (a sync does not put it back)", shown(reviewDir)+"/", "rgd sync --overwrite code-review")
+	if strings.Contains(r.stdout, "No resource repository configured") {
+		t.Errorf("status after sync --repo says no repository is configured:\n%s", r.stdout)
+	}
+	inOrder(t, r.stdout, "Last synced from "+w.repo+", which is not configured: compared with what was written only",
+		"To compare with it: \"rgd status --repo "+w.repo+"\". To use it every time: \"rgd config set repo.url "+w.repo+"\".",
+		"Changed on this computer", "Deleted on this computer (a sync does not put it back)", shown(reviewDir)+"/", "rgd sync --overwrite code-review")
 
 	// One resource only.
 	r = w.must(cliout.ExitPending, "status", "unit-testing")

@@ -1239,6 +1239,10 @@ const (
 	StatusHintDeleted = "status.hint.deleted"
 	// StatusHintModified (cli.json): to overwrite it (your version is kept): {{command}}
 	StatusHintModified = "status.hint.modified"
+	// StatusLastSource (cli.json): Last synced from {{source}}, which is not configured: compared with wh…
+	StatusLastSource = "status.last_source"
+	// StatusLastSourceHint (cli.json): To compare with it: "{{command}}". To use it every time: "{{cli}} conf…
+	StatusLastSourceHint = "status.last_source_hint"
 	// StatusNoDiff (cli.json): Nothing differs from what the repository wants.
 	StatusNoDiff = "status.no_diff"
 	// StatusNoSource (cli.json): No resource repository configured: compared with what was written only

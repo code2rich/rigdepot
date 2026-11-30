@@ -368,6 +368,14 @@ func (a *app) writeStatus(w io.Writer, l *local, s *sync.Status, st *desired.Sta
 			key = msg.StatusServer
 		}
 		v.head = append(v.head, a.out.Paint(cliout.Dim, a.p.T(key, i18n.V("source", src))))
+	case doc.SourceError == "" && s.LastSource != nil && s.LastSource.Type == desired.SourceRepo && s.LastSource.URL != "":
+		// Synced with --repo (or RGD_REPO) and nothing configured: say where the last sync came
+		// from and how to compare with it, not that there is no repository at all.
+		last := s.LastSource.URL
+		v.head = append(v.head,
+			a.out.Paint(cliout.Dim, a.p.T(msg.StatusLastSource, i18n.V("source", last))),
+			a.out.Paint(cliout.Dim, a.p.T(msg.StatusLastSourceHint, i18n.V("source", quoteArg(last)),
+				i18n.V("command", commandLine("status", sourceFlags{repo: last})), i18n.V("key", localconfig.KeyRepoURL))))
 	case doc.SourceError == "":
 		v.head = append(v.head, a.out.Paint(cliout.Dim, a.p.T(msg.StatusNoSource)))
 	default:
