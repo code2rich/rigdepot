@@ -421,6 +421,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/envmap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My environment map
+         * @description The environments, servers and databases visible to me (the
+         *     organisation scope, my products and my own), with what I can do
+         *     with each: the same entries the environment map skill is written
+         *     from, for the console's environments page and `rgd env`. An entry
+         *     describes where things are and what must not be done; it never
+         *     carries a password, key or token, nor a `${secret:NAME}` reference.
+         *     Servers and databases follow their environment's tier. Empty lists
+         *     when nothing is visible.
+         */
+        get: operations["getMyEnvMap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/join-requests": {
         parameters: {
             query?: never;
@@ -836,12 +863,20 @@ export interface paths {
         /**
          * Register a resource on the web, or replace its draft
          * @description For kinds whose whole content is one document: an MCP server, a
-         *     knowledge pointer. The definition is the kind's own document, as it
-         *     would be in the repository, with secrets written as
-         *     `${secret:NAME}`; a plain-text secret is refused
-         *     (`400 resource.plaintext_secret`). The first draft creates the
-         *     resource (origin `web`). Resources imported from a repository are
-         *     changed in the repository (`409 resource.from_repository`).
+         *     knowledge pointer, an environment, a server, a database. The
+         *     definition is the kind's own document, as it would be in the
+         *     repository, with secrets written as `${secret:NAME}`; a plain-text
+         *     secret is refused (`400 resource.plaintext_secret`). The first draft
+         *     creates the resource (origin `web`). Resources imported from a
+         *     repository are changed in the repository
+         *     (`409 resource.from_repository`).
+         *
+         *     For an environment, a server or a database the definition has the
+         *     shape of `EnvDefinition`, `ServerDefinition` or `DatabaseDefinition`:
+         *     every password and key is a whole `${secret:NAME}` reference, never
+         *     part of a longer string. An environment in the `me` scope must be of
+         *     tier `dev`, and a server or database in the `me` scope must belong to
+         *     one (`400 resource.personal_env_not_dev`).
          *
          *     When the resource already has a draft, `If-Match` with its ETag is
          *     required. Saving runs the same checks as an import.
@@ -1909,8 +1944,8 @@ export interface components {
         Scope: string;
         /**
          * @description A resource kind. Kinds are an extension point, so this is not a closed
-         *     list; the built-in ones are `skill`, `mcp`, `workflow`, `agent` and
-         *     `knowledge`.
+         *     list; the built-in ones are `skill`, `mcp`, `workflow`, `agent`,
+         *     `knowledge`, `env` (an environment), `server` and `database`.
          * @example skill
          */
         Kind: string;
@@ -2764,6 +2799,223 @@ export interface components {
             devices: number;
             /** @description Workflows and agents that use it. */
             referenced_by: components["schemas"]["ResourceRef"][];
+        };
+        /**
+         * @description How careful the AI must be with an environment, and everything in it.
+         *     A fixed list: checks and the single entry decide by it.
+         * @enum {string}
+         */
+        EnvTier: "dev" | "test" | "staging" | "prod";
+        /**
+         * @description A whole `${secret:NAME}` reference to a secret, the only way a
+         *     password or key is written in an environment, server or database. Its
+         *     value never passes through the API.
+         * @example ${secret:SHOP_TEST_DB_RO}
+         */
+        SecretRef: string;
+        EnvUrl: {
+            /** @description What it is: admin console, API docs… */
+            name: string;
+            /** Format: uri */
+            url: string;
+        };
+        /** @description A shared test account of the environment. Personal accounts are never registered. */
+        EnvAccount: {
+            name: string;
+            user: string;
+            password?: components["schemas"]["SecretRef"];
+        };
+        /** @description Something the environment depends on: another environment (`env`), or something outside the repository (`name` and `url`). */
+        EnvDependency: {
+            env?: components["schemas"]["ResourceCode"];
+            name?: string;
+            /** Format: uri */
+            url?: string;
+            note?: string;
+        };
+        /** @description The definition of an environment (`envs/<code>.yaml` without `meta`). */
+        EnvDefinition: {
+            tier: components["schemas"]["EnvTier"];
+            urls?: components["schemas"]["EnvUrl"][];
+            accounts?: components["schemas"]["EnvAccount"][];
+            depends?: components["schemas"]["EnvDependency"][];
+            /** @description Rules for the AI, in plain words. They are copied into the environment map; they are not enforced. */
+            rules?: string[];
+        };
+        /** @enum {string} */
+        ServerOS: "linux" | "windows" | "macos";
+        /** @enum {string} */
+        ServerLoginMethod: "ssh-key" | "ssh-cert" | "password" | "none";
+        ServerLogin: {
+            method: components["schemas"]["ServerLoginMethod"];
+            user?: string;
+            key?: components["schemas"]["SecretRef"];
+            password?: components["schemas"]["SecretRef"];
+        };
+        ServerPath: {
+            path: string;
+            note?: string;
+        };
+        /** @description How far the AI may go on the server through Rigdepot. Takes effect from the access module on; until then it is only described. */
+        ServerAccess: {
+            /**
+             * @description Absent: the default for the tier.
+             * @enum {string}
+             */
+            level?: "none" | "read" | "exec";
+            /** @description Commands allowed at `read`; may narrow the built-in list, never widen it. */
+            allow?: string[];
+        };
+        /** @description The definition of a server (`servers/<code>.yaml` without `meta`). */
+        ServerDefinition: {
+            env: components["schemas"]["ResourceCode"];
+            host: string;
+            os?: components["schemas"]["ServerOS"];
+            role?: string;
+            via?: components["schemas"]["ResourceCode"];
+            login?: components["schemas"]["ServerLogin"];
+            paths?: components["schemas"]["ServerPath"][];
+            access?: components["schemas"]["ServerAccess"];
+        };
+        /** @enum {string} */
+        DatabaseEngine: "postgres" | "mysql" | "sqlite" | "redis" | "mongodb" | "other";
+        DatabaseAccount: {
+            user: string;
+            password?: components["schemas"]["SecretRef"];
+            /** @description `false` - only people use this account; the AI never does. */
+            ai?: boolean;
+        };
+        DatabaseAccounts: {
+            read?: components["schemas"]["DatabaseAccount"];
+            write?: components["schemas"]["DatabaseAccount"];
+        };
+        /** @description How far the AI may go on the database through Rigdepot. Takes effect from the access module on; until then it is only described. */
+        DatabaseAccess: {
+            /**
+             * @description Absent: the default for the tier.
+             * @enum {string}
+             */
+            level?: "none" | "read" | "write";
+            /** @description The most rows one query returns. */
+            max_rows?: number;
+            /** @description How long one query may run, such as `30s`. */
+            timeout?: string;
+        };
+        /** @description The definition of a database (`databases/<code>.yaml` without `meta`). */
+        DatabaseDefinition: {
+            env: components["schemas"]["ResourceCode"];
+            engine: components["schemas"]["DatabaseEngine"];
+            version?: string;
+            host?: string;
+            port?: number;
+            database?: string;
+            via?: components["schemas"]["ResourceCode"];
+            accounts?: components["schemas"]["DatabaseAccounts"];
+            /** @description Notes on the tables for the AI. */
+            notes?: string[];
+            access?: components["schemas"]["DatabaseAccess"];
+        };
+        /**
+         * @description What the caller can do with an entry. For a server or a database it
+         *     follows from the tier, the entry's own level, its channels and the
+         *     caller's secrets (and grants, once the access module exists). For an
+         *     environment it is the most that any of its servers and databases
+         *     allows, or what the tier allows when it has none.
+         */
+        EnvMyAccess: {
+            /**
+             * @description `allowed` - the AI may use it through Rigdepot's tools, up to
+             *     `level`; `needs_secret` - the same once the caller sets
+             *     `missing_secrets`; `no_channel` - nothing connects the AI to it,
+             *     it is only described; `not_granted` - the caller has no grant
+             *     (every `staging` entry until the access module exists);
+             *     `forbidden` - the AI must never connect (every `prod` entry).
+             * @enum {string}
+             */
+            state: "allowed" | "needs_secret" | "no_channel" | "not_granted" | "forbidden";
+            /**
+             * @description Present with `allowed` and `needs_secret`.
+             * @enum {string}
+             */
+            level?: "read" | "write" | "exec";
+            /** @description With `needs_secret`, what to set. */
+            missing_secrets?: components["schemas"]["SecretName"][];
+        };
+        /** @description A shared test account, by name only. */
+        EnvMapAccount: {
+            name: string;
+            user: string;
+        };
+        EnvMapEnv: {
+            code: components["schemas"]["ResourceCode"];
+            name: string;
+            summary?: string;
+            scope: components["schemas"]["Scope"];
+            origin?: components["schemas"]["Origin"];
+            tier: components["schemas"]["EnvTier"];
+            urls: components["schemas"]["EnvUrl"][];
+            accounts: components["schemas"]["EnvMapAccount"][];
+            depends: components["schemas"]["EnvDependency"][];
+            rules: string[];
+            my_access: components["schemas"]["EnvMyAccess"];
+        };
+        /** @description How people sign in, without the key or password. */
+        EnvMapServerLogin: {
+            method: components["schemas"]["ServerLoginMethod"];
+            user?: string;
+        };
+        EnvMapServer: {
+            code: components["schemas"]["ResourceCode"];
+            name: string;
+            summary?: string;
+            scope: components["schemas"]["Scope"];
+            origin?: components["schemas"]["Origin"];
+            env: components["schemas"]["ResourceCode"];
+            tier: components["schemas"]["EnvTier"];
+            host: string;
+            os?: components["schemas"]["ServerOS"];
+            role?: string;
+            via?: components["schemas"]["ResourceCode"];
+            login?: components["schemas"]["EnvMapServerLogin"];
+            paths: components["schemas"]["ServerPath"][];
+            access?: components["schemas"]["ServerAccess"];
+            my_access: components["schemas"]["EnvMyAccess"];
+        };
+        /** @description An account, by user name only. */
+        EnvMapDatabaseAccount: {
+            user: string;
+            /** @description Whether the AI may use it. */
+            ai: boolean;
+        };
+        EnvMapDatabaseAccounts: {
+            read?: components["schemas"]["EnvMapDatabaseAccount"];
+            write?: components["schemas"]["EnvMapDatabaseAccount"];
+        };
+        EnvMapDatabase: {
+            code: components["schemas"]["ResourceCode"];
+            name: string;
+            summary?: string;
+            scope: components["schemas"]["Scope"];
+            origin?: components["schemas"]["Origin"];
+            env: components["schemas"]["ResourceCode"];
+            tier: components["schemas"]["EnvTier"];
+            engine: components["schemas"]["DatabaseEngine"];
+            version?: string;
+            host?: string;
+            port?: number;
+            database?: string;
+            via?: components["schemas"]["ResourceCode"];
+            accounts?: components["schemas"]["EnvMapDatabaseAccounts"];
+            notes: string[];
+            access?: components["schemas"]["DatabaseAccess"];
+            /** @description The MCP servers visible to the caller that are this database's channel (their `database`). */
+            channels: components["schemas"]["ResourceRef"][];
+            my_access: components["schemas"]["EnvMyAccess"];
+        };
+        EnvMap: {
+            envs: components["schemas"]["EnvMapEnv"][];
+            servers: components["schemas"]["EnvMapServer"][];
+            databases: components["schemas"]["EnvMapDatabase"][];
         };
         Source: {
             id: components["schemas"]["Id"];
@@ -4212,6 +4464,27 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    getMyEnvMap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Each list by tier (dev, test, staging, prod), then by code. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvMap"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
     listMyJoinRequests: {
         parameters: {
             query?: never;
@@ -5308,33 +5581,6 @@ export interface operations {
         };
         requestBody: {
             content: {
-                /**
-                 * @example {
-                 *       "kind": "mcp",
-                 *       "meta": {
-                 *         "name": "Jira",
-                 *         "summary": "Reads and writes issues and sprints.",
-                 *         "stages": [
-                 *           "requirement",
-                 *           "develop",
-                 *           "test"
-                 *         ],
-                 *         "scope": "org",
-                 *         "policy": "required",
-                 *         "secrets": [
-                 *           "JIRA_API_TOKEN"
-                 *         ]
-                 *       },
-                 *       "definition": {
-                 *         "transport": "http",
-                 *         "url": "https://jira-mcp.example.com/mcp",
-                 *         "headers": {
-                 *           "Authorization": "Bearer ${secret:JIRA_API_TOKEN}"
-                 *         },
-                 *         "delivery": "native"
-                 *       }
-                 *     }
-                 */
                 "application/json": components["schemas"]["PutDraftRequest"];
             };
         };

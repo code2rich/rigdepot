@@ -156,6 +156,57 @@ func (e CreateFeedbackRequestType) Valid() bool {
 	}
 }
 
+// Defines values for DatabaseAccessLevel.
+const (
+	DatabaseAccessLevelNone  DatabaseAccessLevel = "none"
+	DatabaseAccessLevelRead  DatabaseAccessLevel = "read"
+	DatabaseAccessLevelWrite DatabaseAccessLevel = "write"
+)
+
+// Valid indicates whether the value is a known member of the DatabaseAccessLevel enum.
+func (e DatabaseAccessLevel) Valid() bool {
+	switch e {
+	case DatabaseAccessLevelNone:
+		return true
+	case DatabaseAccessLevelRead:
+		return true
+	case DatabaseAccessLevelWrite:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatabaseEngine.
+const (
+	Mongodb  DatabaseEngine = "mongodb"
+	Mysql    DatabaseEngine = "mysql"
+	Other    DatabaseEngine = "other"
+	Postgres DatabaseEngine = "postgres"
+	Redis    DatabaseEngine = "redis"
+	Sqlite   DatabaseEngine = "sqlite"
+)
+
+// Valid indicates whether the value is a known member of the DatabaseEngine enum.
+func (e DatabaseEngine) Valid() bool {
+	switch e {
+	case Mongodb:
+		return true
+	case Mysql:
+		return true
+	case Other:
+		return true
+	case Postgres:
+		return true
+	case Redis:
+		return true
+	case Sqlite:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Delivery.
 const (
 	Native   Delivery = "native"
@@ -291,6 +342,78 @@ func (e DeviceRequestStatus) Valid() bool {
 	case DeviceRequestStatusExpired:
 		return true
 	case DeviceRequestStatusPending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EnvMyAccessLevel.
+const (
+	EnvMyAccessLevelExec  EnvMyAccessLevel = "exec"
+	EnvMyAccessLevelRead  EnvMyAccessLevel = "read"
+	EnvMyAccessLevelWrite EnvMyAccessLevel = "write"
+)
+
+// Valid indicates whether the value is a known member of the EnvMyAccessLevel enum.
+func (e EnvMyAccessLevel) Valid() bool {
+	switch e {
+	case EnvMyAccessLevelExec:
+		return true
+	case EnvMyAccessLevelRead:
+		return true
+	case EnvMyAccessLevelWrite:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EnvMyAccessState.
+const (
+	Allowed     EnvMyAccessState = "allowed"
+	Forbidden   EnvMyAccessState = "forbidden"
+	NeedsSecret EnvMyAccessState = "needs_secret"
+	NoChannel   EnvMyAccessState = "no_channel"
+	NotGranted  EnvMyAccessState = "not_granted"
+)
+
+// Valid indicates whether the value is a known member of the EnvMyAccessState enum.
+func (e EnvMyAccessState) Valid() bool {
+	switch e {
+	case Allowed:
+		return true
+	case Forbidden:
+		return true
+	case NeedsSecret:
+		return true
+	case NoChannel:
+		return true
+	case NotGranted:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EnvTier.
+const (
+	Dev     EnvTier = "dev"
+	Prod    EnvTier = "prod"
+	Staging EnvTier = "staging"
+	Test    EnvTier = "test"
+)
+
+// Valid indicates whether the value is a known member of the EnvTier enum.
+func (e EnvTier) Valid() bool {
+	switch e {
+	case Dev:
+		return true
+	case Prod:
+		return true
+	case Staging:
+		return true
+	case Test:
 		return true
 	default:
 		return false
@@ -696,6 +819,51 @@ func (e SealedSecretsSuite) Valid() bool {
 	}
 }
 
+// Defines values for ServerAccessLevel.
+const (
+	ServerAccessLevelExec ServerAccessLevel = "exec"
+	ServerAccessLevelNone ServerAccessLevel = "none"
+	ServerAccessLevelRead ServerAccessLevel = "read"
+)
+
+// Valid indicates whether the value is a known member of the ServerAccessLevel enum.
+func (e ServerAccessLevel) Valid() bool {
+	switch e {
+	case ServerAccessLevelExec:
+		return true
+	case ServerAccessLevelNone:
+		return true
+	case ServerAccessLevelRead:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ServerLoginMethod.
+const (
+	ServerLoginMethodNone     ServerLoginMethod = "none"
+	ServerLoginMethodPassword ServerLoginMethod = "password"
+	ServerLoginMethodSshCert  ServerLoginMethod = "ssh-cert"
+	ServerLoginMethodSshKey   ServerLoginMethod = "ssh-key"
+)
+
+// Valid indicates whether the value is a known member of the ServerLoginMethod enum.
+func (e ServerLoginMethod) Valid() bool {
+	switch e {
+	case ServerLoginMethodNone:
+		return true
+	case ServerLoginMethodPassword:
+		return true
+	case ServerLoginMethodSshCert:
+		return true
+	case ServerLoginMethodSshKey:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ServerMetaApi.
 const (
 	V1 ServerMetaApi = "v1"
@@ -705,6 +873,27 @@ const (
 func (e ServerMetaApi) Valid() bool {
 	switch e {
 	case V1:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ServerOS.
+const (
+	ServerOSLinux   ServerOS = "linux"
+	ServerOSMacos   ServerOS = "macos"
+	ServerOSWindows ServerOS = "windows"
+)
+
+// Valid indicates whether the value is a known member of the ServerOS enum.
+func (e ServerOS) Valid() bool {
+	switch e {
+	case ServerOSLinux:
+		return true
+	case ServerOSMacos:
+		return true
+	case ServerOSWindows:
 		return true
 	default:
 		return false
@@ -794,16 +983,16 @@ func (e SyncResult) Valid() bool {
 
 // Defines values for TokenScope.
 const (
-	Publish TokenScope = "publish"
-	Read    TokenScope = "read"
+	TokenScopePublish TokenScope = "publish"
+	TokenScopeRead    TokenScope = "read"
 )
 
 // Valid indicates whether the value is a known member of the TokenScope enum.
 func (e TokenScope) Valid() bool {
 	switch e {
-	case Publish:
+	case TokenScopePublish:
 		return true
-	case Read:
+	case TokenScopeRead:
 		return true
 	default:
 		return false
@@ -1090,8 +1279,8 @@ type CatalogItem struct {
 	InstalledPeople int `json:"installed_people"`
 
 	// Kind A resource kind. Kinds are an extension point, so this is not a closed
-	// list; the built-in ones are `skill`, `mcp`, `workflow`, `agent` and
-	// `knowledge`.
+	// list; the built-in ones are `skill`, `mcp`, `workflow`, `agent`,
+	// `knowledge`, `env` (an environment), `server` and `database`.
 	//
 	//
 	// Example: skill
@@ -1151,8 +1340,8 @@ type CatalogResource struct {
 	InstalledPeople int            `json:"installed_people"`
 
 	// Kind A resource kind. Kinds are an extension point, so this is not a closed
-	// list; the built-in ones are `skill`, `mcp`, `workflow`, `agent` and
-	// `knowledge`.
+	// list; the built-in ones are `skill`, `mcp`, `workflow`, `agent`,
+	// `knowledge`, `env` (an environment), `server` and `database`.
 	//
 	//
 	// Example: skill
@@ -1317,6 +1506,70 @@ type CreatedAccessToken struct {
 	Token string `json:"token"`
 }
 
+// DatabaseAccess How far the AI may go on the database through Rigdepot. Takes effect from the access module on; until then it is only described.
+type DatabaseAccess struct {
+	// Level Absent: the default for the tier.
+	Level *DatabaseAccessLevel `json:"level,omitempty"`
+
+	// MaxRows The most rows one query returns.
+	MaxRows *int `json:"max_rows,omitempty"`
+
+	// Timeout How long one query may run, such as `30s`.
+	Timeout *string `json:"timeout,omitempty"`
+}
+
+// DatabaseAccessLevel Absent: the default for the tier.
+type DatabaseAccessLevel string
+
+// DatabaseAccount defines model for DatabaseAccount.
+type DatabaseAccount struct {
+	// Ai `false` - only people use this account; the AI never does.
+	Ai *bool `json:"ai,omitempty"`
+
+	// Password A whole `${secret:NAME}` reference to a secret, the only way a
+	// password or key is written in an environment, server or database. Its
+	// value never passes through the API.
+	//
+	//
+	// Example: ${secret:SHOP_TEST_DB_RO}
+	Password *SecretRef `json:"password,omitempty"`
+	User     string     `json:"user"`
+}
+
+// DatabaseAccounts defines model for DatabaseAccounts.
+type DatabaseAccounts struct {
+	Read  *DatabaseAccount `json:"read,omitempty"`
+	Write *DatabaseAccount `json:"write,omitempty"`
+}
+
+// DatabaseDefinition The definition of a database (`databases/<code>.yaml` without `meta`).
+type DatabaseDefinition struct {
+	// Access How far the AI may go on the database through Rigdepot. Takes effect from the access module on; until then it is only described.
+	Access   *DatabaseAccess   `json:"access,omitempty"`
+	Accounts *DatabaseAccounts `json:"accounts,omitempty"`
+	Database *string           `json:"database,omitempty"`
+	Engine   DatabaseEngine    `json:"engine"`
+
+	// Env A resource's code. Lower-case letters, digits and single hyphens; permanent once published.
+	//
+	// Example: unit-testing
+	Env  ResourceCode `json:"env"`
+	Host *string      `json:"host,omitempty"`
+
+	// Notes Notes on the tables for the AI.
+	Notes   *[]string `json:"notes,omitempty"`
+	Port    *int      `json:"port,omitempty"`
+	Version *string   `json:"version,omitempty"`
+
+	// Via A resource's code. Lower-case letters, digits and single hyphens; permanent once published.
+	//
+	// Example: unit-testing
+	Via *ResourceCode `json:"via,omitempty"`
+}
+
+// DatabaseEngine defines model for DatabaseEngine.
+type DatabaseEngine string
+
 // Definition The kind's own document as it is in the repository (for example the
 // contents of `mcp/<code>.yaml` or `workflows/<code>.yaml`), parsed. Its
 // shape is that kind's JSON Schema; kinds are an extension point, so
@@ -1349,8 +1602,8 @@ type DesiredResource struct {
 	Digest Digest `json:"digest"`
 
 	// Kind A resource kind. Kinds are an extension point, so this is not a closed
-	// list; the built-in ones are `skill`, `mcp`, `workflow`, `agent` and
-	// `knowledge`.
+	// list; the built-in ones are `skill`, `mcp`, `workflow`, `agent`,
+	// `knowledge`, `env` (an environment), `server` and `database`.
 	//
 	//
 	// Example: skill
@@ -1562,8 +1815,8 @@ type Draft struct {
 	Files []ResourceFile `json:"files"`
 
 	// Kind A resource kind. Kinds are an extension point, so this is not a closed
-	// list; the built-in ones are `skill`, `mcp`, `workflow`, `agent` and
-	// `knowledge`.
+	// list; the built-in ones are `skill`, `mcp`, `workflow`, `agent`,
+	// `knowledge`, `env` (an environment), `server` and `database`.
 	//
 	//
 	// Example: skill
@@ -1585,6 +1838,258 @@ type DraftDiff struct {
 	// BaseVersion Absent when nothing was published yet.
 	BaseVersion *int         `json:"base_version,omitempty"`
 	Files       []FileChange `json:"files"`
+}
+
+// EnvAccount A shared test account of the environment. Personal accounts are never registered.
+type EnvAccount struct {
+	Name string `json:"name"`
+
+	// Password A whole `${secret:NAME}` reference to a secret, the only way a
+	// password or key is written in an environment, server or database. Its
+	// value never passes through the API.
+	//
+	//
+	// Example: ${secret:SHOP_TEST_DB_RO}
+	Password *SecretRef `json:"password,omitempty"`
+	User     string     `json:"user"`
+}
+
+// EnvDefinition The definition of an environment (`envs/<code>.yaml` without `meta`).
+type EnvDefinition struct {
+	Accounts *[]EnvAccount    `json:"accounts,omitempty"`
+	Depends  *[]EnvDependency `json:"depends,omitempty"`
+
+	// Rules Rules for the AI, in plain words. They are copied into the environment map; they are not enforced.
+	Rules *[]string `json:"rules,omitempty"`
+
+	// Tier How careful the AI must be with an environment, and everything in it.
+	// A fixed list: checks and the single entry decide by it.
+	Tier EnvTier   `json:"tier"`
+	Urls *[]EnvUrl `json:"urls,omitempty"`
+}
+
+// EnvDependency Something the environment depends on: another environment (`env`), or something outside the repository (`name` and `url`).
+type EnvDependency struct {
+	// Env A resource's code. Lower-case letters, digits and single hyphens; permanent once published.
+	//
+	// Example: unit-testing
+	Env  *ResourceCode `json:"env,omitempty"`
+	Name *string       `json:"name,omitempty"`
+	Note *string       `json:"note,omitempty"`
+	Url  *string       `json:"url,omitempty"`
+}
+
+// EnvMap defines model for EnvMap.
+type EnvMap struct {
+	Databases []EnvMapDatabase `json:"databases"`
+	Envs      []EnvMapEnv      `json:"envs"`
+	Servers   []EnvMapServer   `json:"servers"`
+}
+
+// EnvMapAccount A shared test account, by name only.
+type EnvMapAccount struct {
+	Name string `json:"name"`
+	User string `json:"user"`
+}
+
+// EnvMapDatabase defines model for EnvMapDatabase.
+type EnvMapDatabase struct {
+	// Access How far the AI may go on the database through Rigdepot. Takes effect from the access module on; until then it is only described.
+	Access   *DatabaseAccess         `json:"access,omitempty"`
+	Accounts *EnvMapDatabaseAccounts `json:"accounts,omitempty"`
+
+	// Channels The MCP servers visible to the caller that are this database's channel (their `database`).
+	Channels []ResourceRef `json:"channels"`
+
+	// Code A resource's code. Lower-case letters, digits and single hyphens; permanent once published.
+	//
+	// Example: unit-testing
+	Code     ResourceCode   `json:"code"`
+	Database *string        `json:"database,omitempty"`
+	Engine   DatabaseEngine `json:"engine"`
+
+	// Env A resource's code. Lower-case letters, digits and single hyphens; permanent once published.
+	//
+	// Example: unit-testing
+	Env  ResourceCode `json:"env"`
+	Host *string      `json:"host,omitempty"`
+
+	// MyAccess What the caller can do with an entry. For a server or a database it
+	// follows from the tier, the entry's own level, its channels and the
+	// caller's secrets (and grants, once the access module exists). For an
+	// environment it is the most that any of its servers and databases
+	// allows, or what the tier allows when it has none.
+	MyAccess EnvMyAccess `json:"my_access"`
+	Name     string      `json:"name"`
+	Notes    []string    `json:"notes"`
+
+	// Origin Where the content comes from - a resource repository, an uploaded archive, or a form on the web.
+	Origin *Origin `json:"origin,omitempty"`
+	Port   *int    `json:"port,omitempty"`
+
+	// Scope Who a resource is for - `org` (everyone), `me` (only its author), or a product code.
+	//
+	// Example: org
+	Scope   Scope   `json:"scope"`
+	Summary *string `json:"summary,omitempty"`
+
+	// Tier How careful the AI must be with an environment, and everything in it.
+	// A fixed list: checks and the single entry decide by it.
+	Tier    EnvTier `json:"tier"`
+	Version *string `json:"version,omitempty"`
+
+	// Via A resource's code. Lower-case letters, digits and single hyphens; permanent once published.
+	//
+	// Example: unit-testing
+	Via *ResourceCode `json:"via,omitempty"`
+}
+
+// EnvMapDatabaseAccount An account, by user name only.
+type EnvMapDatabaseAccount struct {
+	// Ai Whether the AI may use it.
+	Ai   bool   `json:"ai"`
+	User string `json:"user"`
+}
+
+// EnvMapDatabaseAccounts defines model for EnvMapDatabaseAccounts.
+type EnvMapDatabaseAccounts struct {
+	// Read An account, by user name only.
+	Read *EnvMapDatabaseAccount `json:"read,omitempty"`
+
+	// Write An account, by user name only.
+	Write *EnvMapDatabaseAccount `json:"write,omitempty"`
+}
+
+// EnvMapEnv defines model for EnvMapEnv.
+type EnvMapEnv struct {
+	Accounts []EnvMapAccount `json:"accounts"`
+
+	// Code A resource's code. Lower-case letters, digits and single hyphens; permanent once published.
+	//
+	// Example: unit-testing
+	Code    ResourceCode    `json:"code"`
+	Depends []EnvDependency `json:"depends"`
+
+	// MyAccess What the caller can do with an entry. For a server or a database it
+	// follows from the tier, the entry's own level, its channels and the
+	// caller's secrets (and grants, once the access module exists). For an
+	// environment it is the most that any of its servers and databases
+	// allows, or what the tier allows when it has none.
+	MyAccess EnvMyAccess `json:"my_access"`
+	Name     string      `json:"name"`
+
+	// Origin Where the content comes from - a resource repository, an uploaded archive, or a form on the web.
+	Origin *Origin  `json:"origin,omitempty"`
+	Rules  []string `json:"rules"`
+
+	// Scope Who a resource is for - `org` (everyone), `me` (only its author), or a product code.
+	//
+	// Example: org
+	Scope   Scope   `json:"scope"`
+	Summary *string `json:"summary,omitempty"`
+
+	// Tier How careful the AI must be with an environment, and everything in it.
+	// A fixed list: checks and the single entry decide by it.
+	Tier EnvTier  `json:"tier"`
+	Urls []EnvUrl `json:"urls"`
+}
+
+// EnvMapServer defines model for EnvMapServer.
+type EnvMapServer struct {
+	// Access How far the AI may go on the server through Rigdepot. Takes effect from the access module on; until then it is only described.
+	Access *ServerAccess `json:"access,omitempty"`
+
+	// Code A resource's code. Lower-case letters, digits and single hyphens; permanent once published.
+	//
+	// Example: unit-testing
+	Code ResourceCode `json:"code"`
+
+	// Env A resource's code. Lower-case letters, digits and single hyphens; permanent once published.
+	//
+	// Example: unit-testing
+	Env  ResourceCode `json:"env"`
+	Host string       `json:"host"`
+
+	// Login How people sign in, without the key or password.
+	Login *EnvMapServerLogin `json:"login,omitempty"`
+
+	// MyAccess What the caller can do with an entry. For a server or a database it
+	// follows from the tier, the entry's own level, its channels and the
+	// caller's secrets (and grants, once the access module exists). For an
+	// environment it is the most that any of its servers and databases
+	// allows, or what the tier allows when it has none.
+	MyAccess EnvMyAccess `json:"my_access"`
+	Name     string      `json:"name"`
+
+	// Origin Where the content comes from - a resource repository, an uploaded archive, or a form on the web.
+	Origin *Origin      `json:"origin,omitempty"`
+	Os     *ServerOS    `json:"os,omitempty"`
+	Paths  []ServerPath `json:"paths"`
+	Role   *string      `json:"role,omitempty"`
+
+	// Scope Who a resource is for - `org` (everyone), `me` (only its author), or a product code.
+	//
+	// Example: org
+	Scope   Scope   `json:"scope"`
+	Summary *string `json:"summary,omitempty"`
+
+	// Tier How careful the AI must be with an environment, and everything in it.
+	// A fixed list: checks and the single entry decide by it.
+	Tier EnvTier `json:"tier"`
+
+	// Via A resource's code. Lower-case letters, digits and single hyphens; permanent once published.
+	//
+	// Example: unit-testing
+	Via *ResourceCode `json:"via,omitempty"`
+}
+
+// EnvMapServerLogin How people sign in, without the key or password.
+type EnvMapServerLogin struct {
+	Method ServerLoginMethod `json:"method"`
+	User   *string           `json:"user,omitempty"`
+}
+
+// EnvMyAccess What the caller can do with an entry. For a server or a database it
+// follows from the tier, the entry's own level, its channels and the
+// caller's secrets (and grants, once the access module exists). For an
+// environment it is the most that any of its servers and databases
+// allows, or what the tier allows when it has none.
+type EnvMyAccess struct {
+	// Level Present with `allowed` and `needs_secret`.
+	Level *EnvMyAccessLevel `json:"level,omitempty"`
+
+	// MissingSecrets With `needs_secret`, what to set.
+	MissingSecrets *[]SecretName `json:"missing_secrets,omitempty"`
+
+	// State `allowed` - the AI may use it through Rigdepot's tools, up to
+	// `level`; `needs_secret` - the same once the caller sets
+	// `missing_secrets`; `no_channel` - nothing connects the AI to it,
+	// it is only described; `not_granted` - the caller has no grant
+	// (every `staging` entry until the access module exists);
+	// `forbidden` - the AI must never connect (every `prod` entry).
+	State EnvMyAccessState `json:"state"`
+}
+
+// EnvMyAccessLevel Present with `allowed` and `needs_secret`.
+type EnvMyAccessLevel string
+
+// EnvMyAccessState `allowed` - the AI may use it through Rigdepot's tools, up to
+// `level`; `needs_secret` - the same once the caller sets
+// `missing_secrets`; `no_channel` - nothing connects the AI to it,
+// it is only described; `not_granted` - the caller has no grant
+// (every `staging` entry until the access module exists);
+// `forbidden` - the AI must never connect (every `prod` entry).
+type EnvMyAccessState string
+
+// EnvTier How careful the AI must be with an environment, and everything in it.
+// A fixed list: checks and the single entry decide by it.
+type EnvTier string
+
+// EnvUrl defines model for EnvUrl.
+type EnvUrl struct {
+	// Name What it is: admin console, API docs…
+	Name string `json:"name"`
+	Url  string `json:"url"`
 }
 
 // Etag The object's current ETag; send it in `If-Match` to change the object.
@@ -1956,8 +2461,8 @@ type JoinRequestList struct {
 type JoinRequestStatus string
 
 // Kind A resource kind. Kinds are an extension point, so this is not a closed
-// list; the built-in ones are `skill`, `mcp`, `workflow`, `agent` and
-// `knowledge`.
+// list; the built-in ones are `skill`, `mcp`, `workflow`, `agent`,
+// `knowledge`, `env` (an environment), `server` and `database`.
 //
 // Example: skill
 type Kind = string
@@ -2032,8 +2537,8 @@ type ManagedResource struct {
 	HasDraft bool `json:"has_draft"`
 
 	// Kind A resource kind. Kinds are an extension point, so this is not a closed
-	// list; the built-in ones are `skill`, `mcp`, `workflow`, `agent` and
-	// `knowledge`.
+	// list; the built-in ones are `skill`, `mcp`, `workflow`, `agent`,
+	// `knowledge`, `env` (an environment), `server` and `database`.
 	//
 	//
 	// Example: skill
@@ -2323,8 +2828,8 @@ type PutDraftRequest struct {
 	Definition Definition `json:"definition"`
 
 	// Kind A resource kind. Kinds are an extension point, so this is not a closed
-	// list; the built-in ones are `skill`, `mcp`, `workflow`, `agent` and
-	// `knowledge`.
+	// list; the built-in ones are `skill`, `mcp`, `workflow`, `agent`,
+	// `knowledge`, `env` (an environment), `server` and `database`.
 	//
 	//
 	// Example: skill
@@ -2413,8 +2918,8 @@ type ResourceRef struct {
 	Code ResourceCode `json:"code"`
 
 	// Kind A resource kind. Kinds are an extension point, so this is not a closed
-	// list; the built-in ones are `skill`, `mcp`, `workflow`, `agent` and
-	// `knowledge`.
+	// list; the built-in ones are `skill`, `mcp`, `workflow`, `agent`,
+	// `knowledge`, `env` (an environment), `server` and `database`.
 	//
 	//
 	// Example: skill
@@ -2455,8 +2960,8 @@ type ResourceSummary struct {
 	HasDraft bool `json:"has_draft"`
 
 	// Kind A resource kind. Kinds are an extension point, so this is not a closed
-	// list; the built-in ones are `skill`, `mcp`, `workflow`, `agent` and
-	// `knowledge`.
+	// list; the built-in ones are `skill`, `mcp`, `workflow`, `agent`,
+	// `knowledge`, `env` (an environment), `server` and `database`.
 	//
 	//
 	// Example: skill
@@ -2600,10 +3105,74 @@ type SecretNeed struct {
 	Name SecretName `json:"name"`
 }
 
+// SecretRef A whole `${secret:NAME}` reference to a secret, the only way a
+// password or key is written in an environment, server or database. Its
+// value never passes through the API.
+//
+// Example: ${secret:SHOP_TEST_DB_RO}
+type SecretRef = string
+
 // SemVer A version number, `MAJOR.MINOR.PATCH` with an optional pre-release suffix.
 //
 // Example: 0.5.0
 type SemVer = string
+
+// ServerAccess How far the AI may go on the server through Rigdepot. Takes effect from the access module on; until then it is only described.
+type ServerAccess struct {
+	// Allow Commands allowed at `read`; may narrow the built-in list, never widen it.
+	Allow *[]string `json:"allow,omitempty"`
+
+	// Level Absent: the default for the tier.
+	Level *ServerAccessLevel `json:"level,omitempty"`
+}
+
+// ServerAccessLevel Absent: the default for the tier.
+type ServerAccessLevel string
+
+// ServerDefinition The definition of a server (`servers/<code>.yaml` without `meta`).
+type ServerDefinition struct {
+	// Access How far the AI may go on the server through Rigdepot. Takes effect from the access module on; until then it is only described.
+	Access *ServerAccess `json:"access,omitempty"`
+
+	// Env A resource's code. Lower-case letters, digits and single hyphens; permanent once published.
+	//
+	// Example: unit-testing
+	Env   ResourceCode  `json:"env"`
+	Host  string        `json:"host"`
+	Login *ServerLogin  `json:"login,omitempty"`
+	Os    *ServerOS     `json:"os,omitempty"`
+	Paths *[]ServerPath `json:"paths,omitempty"`
+	Role  *string       `json:"role,omitempty"`
+
+	// Via A resource's code. Lower-case letters, digits and single hyphens; permanent once published.
+	//
+	// Example: unit-testing
+	Via *ResourceCode `json:"via,omitempty"`
+}
+
+// ServerLogin defines model for ServerLogin.
+type ServerLogin struct {
+	// Key A whole `${secret:NAME}` reference to a secret, the only way a
+	// password or key is written in an environment, server or database. Its
+	// value never passes through the API.
+	//
+	//
+	// Example: ${secret:SHOP_TEST_DB_RO}
+	Key    *SecretRef        `json:"key,omitempty"`
+	Method ServerLoginMethod `json:"method"`
+
+	// Password A whole `${secret:NAME}` reference to a secret, the only way a
+	// password or key is written in an environment, server or database. Its
+	// value never passes through the API.
+	//
+	//
+	// Example: ${secret:SHOP_TEST_DB_RO}
+	Password *SecretRef `json:"password,omitempty"`
+	User     *string    `json:"user,omitempty"`
+}
+
+// ServerLoginMethod defines model for ServerLoginMethod.
+type ServerLoginMethod string
 
 // ServerMeta defines model for ServerMeta.
 type ServerMeta struct {
@@ -2638,6 +3207,15 @@ type ServerMeta struct {
 
 // ServerMetaApi defines model for ServerMeta.Api.
 type ServerMetaApi string
+
+// ServerOS defines model for ServerOS.
+type ServerOS string
+
+// ServerPath defines model for ServerPath.
+type ServerPath struct {
+	Note *string `json:"note,omitempty"`
+	Path string  `json:"path"`
+}
 
 // SetSecretRequest defines model for SetSecretRequest.
 type SetSecretRequest struct {
@@ -3035,8 +3613,8 @@ type InviteId = Id
 type InviteToken = string
 
 // KindFilter A resource kind. Kinds are an extension point, so this is not a closed
-// list; the built-in ones are `skill`, `mcp`, `workflow`, `agent` and
-// `knowledge`.
+// list; the built-in ones are `skill`, `mcp`, `workflow`, `agent`,
+// `knowledge`, `env` (an environment), `server` and `database`.
 //
 // Example: skill
 type KindFilter = Kind
@@ -3617,6 +4195,9 @@ type ServerInterface interface {
 	// SignOutDevice Sign a computer out
 	// (DELETE /api/v1/me/devices/{device_id})
 	SignOutDevice(w http.ResponseWriter, r *http.Request, deviceId DeviceId)
+	// GetMyEnvMap My environment map
+	// (GET /api/v1/me/envmap)
+	GetMyEnvMap(w http.ResponseWriter, r *http.Request)
 	// ListMyJoinRequests My requests to join products
 	// (GET /api/v1/me/join-requests)
 	ListMyJoinRequests(w http.ResponseWriter, r *http.Request)
@@ -5342,6 +5923,20 @@ func (siw *ServerInterfaceWrapper) SignOutDevice(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SignOutDevice(w, r, deviceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMyEnvMap operation middleware
+func (siw *ServerInterfaceWrapper) GetMyEnvMap(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMyEnvMap(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -7380,6 +7975,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/me/secrets", wrapper.ListMySecrets)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/me/secrets/{secret_name}", wrapper.DeleteMySecret)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/me/secrets/{secret_name}", wrapper.SetMySecret)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/me/envmap", wrapper.GetMyEnvMap)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/me/join-requests", wrapper.ListMyJoinRequests)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/me/join-requests", wrapper.CreateJoinRequests)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/me/notifications", wrapper.ListMyNotifications)
@@ -9535,6 +10131,44 @@ type SignOutDevicedefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response SignOutDevicedefaultApplicationProblemPlusJSONResponse) VisitSignOutDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyEnvMapRequestObject struct {
+}
+
+type GetMyEnvMapResponseObject interface {
+	VisitGetMyEnvMapResponse(w http.ResponseWriter) error
+}
+
+type GetMyEnvMap200JSONResponse EnvMap
+
+func (response GetMyEnvMap200JSONResponse) VisitGetMyEnvMapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyEnvMapdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetMyEnvMapdefaultApplicationProblemPlusJSONResponse) VisitGetMyEnvMapResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -12959,6 +13593,9 @@ type StrictServerInterface interface {
 	// SignOutDevice Sign a computer out
 	// (DELETE /api/v1/me/devices/{device_id})
 	SignOutDevice(ctx context.Context, request SignOutDeviceRequestObject) (SignOutDeviceResponseObject, error)
+	// GetMyEnvMap My environment map
+	// (GET /api/v1/me/envmap)
+	GetMyEnvMap(ctx context.Context, request GetMyEnvMapRequestObject) (GetMyEnvMapResponseObject, error)
 	// ListMyJoinRequests My requests to join products
 	// (GET /api/v1/me/join-requests)
 	ListMyJoinRequests(ctx context.Context, request ListMyJoinRequestsRequestObject) (ListMyJoinRequestsResponseObject, error)
@@ -14513,6 +15150,30 @@ func (sh *strictHandler) SignOutDevice(w http.ResponseWriter, r *http.Request, d
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SignOutDeviceResponseObject); ok {
 		if err := validResponse.VisitSignOutDeviceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetMyEnvMap operation middleware
+func (sh *strictHandler) GetMyEnvMap(w http.ResponseWriter, r *http.Request) {
+	var request GetMyEnvMapRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetMyEnvMap(ctx, request.(GetMyEnvMapRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMyEnvMap")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMyEnvMapResponseObject); ok {
+		if err := validResponse.VisitGetMyEnvMapResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

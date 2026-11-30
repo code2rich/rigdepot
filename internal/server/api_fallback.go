@@ -212,6 +212,10 @@ func (notImplemented) SignOutDevice(context.Context, httpapi.SignOutDeviceReques
 	return nil, httpapi.ErrNotImplemented
 }
 
+func (notImplemented) GetMyEnvMap(context.Context, httpapi.GetMyEnvMapRequestObject) (httpapi.GetMyEnvMapResponseObject, error) {
+	return nil, httpapi.ErrNotImplemented
+}
+
 func (notImplemented) ListMyJoinRequests(context.Context, httpapi.ListMyJoinRequestsRequestObject) (httpapi.ListMyJoinRequestsResponseObject, error) {
 	return nil, httpapi.ErrNotImplemented
 }

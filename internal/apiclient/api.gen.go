@@ -154,6 +154,57 @@ func (e CreateFeedbackRequestType) Valid() bool {
 	}
 }
 
+// Defines values for DatabaseAccessLevel.
+const (
+	DatabaseAccessLevelNone  DatabaseAccessLevel = "none"
+	DatabaseAccessLevelRead  DatabaseAccessLevel = "read"
+	DatabaseAccessLevelWrite DatabaseAccessLevel = "write"
+)
+
+// Valid indicates whether the value is a known member of the DatabaseAccessLevel enum.
+func (e DatabaseAccessLevel) Valid() bool {
+	switch e {
+	case DatabaseAccessLevelNone:
+		return true
+	case DatabaseAccessLevelRead:
+		return true
+	case DatabaseAccessLevelWrite:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatabaseEngine.
+const (
+	Mongodb  DatabaseEngine = "mongodb"
+	Mysql    DatabaseEngine = "mysql"
+	Other    DatabaseEngine = "other"
+	Postgres DatabaseEngine = "postgres"
+	Redis    DatabaseEngine = "redis"
+	Sqlite   DatabaseEngine = "sqlite"
+)
+
+// Valid indicates whether the value is a known member of the DatabaseEngine enum.
+func (e DatabaseEngine) Valid() bool {
+	switch e {
+	case Mongodb:
+		return true
+	case Mysql:
+		return true
+	case Other:
+		return true
+	case Postgres:
+		return true
+	case Redis:
+		return true
+	case Sqlite:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Delivery.
 const (
 	Native   Delivery = "native"
@@ -289,6 +340,78 @@ func (e DeviceRequestStatus) Valid() bool {
 	case DeviceRequestStatusExpired:
 		return true
 	case DeviceRequestStatusPending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EnvMyAccessLevel.
+const (
+	EnvMyAccessLevelExec  EnvMyAccessLevel = "exec"
+	EnvMyAccessLevelRead  EnvMyAccessLevel = "read"
+	EnvMyAccessLevelWrite EnvMyAccessLevel = "write"
+)
+
+// Valid indicates whether the value is a known member of the EnvMyAccessLevel enum.
+func (e EnvMyAccessLevel) Valid() bool {
+	switch e {
+	case EnvMyAccessLevelExec:
+		return true
+	case EnvMyAccessLevelRead:
+		return true
+	case EnvMyAccessLevelWrite:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EnvMyAccessState.
+const (
+	Allowed     EnvMyAccessState = "allowed"
+	Forbidden   EnvMyAccessState = "forbidden"
+	NeedsSecret EnvMyAccessState = "needs_secret"
+	NoChannel   EnvMyAccessState = "no_channel"
+	NotGranted  EnvMyAccessState = "not_granted"
+)
+
+// Valid indicates whether the value is a known member of the EnvMyAccessState enum.
+func (e EnvMyAccessState) Valid() bool {
+	switch e {
+	case Allowed:
+		return true
+	case Forbidden:
+		return true
+	case NeedsSecret:
+		return true
+	case NoChannel:
+		return true
+	case NotGranted:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EnvTier.
+const (
+	Dev     EnvTier = "dev"
+	Prod    EnvTier = "prod"
+	Staging EnvTier = "staging"
+	Test    EnvTier = "test"
+)
+
+// Valid indicates whether the value is a known member of the EnvTier enum.
+func (e EnvTier) Valid() bool {
+	switch e {
+	case Dev:
+		return true
+	case Prod:
+		return true
+	case Staging:
+		return true
+	case Test:
 		return true
 	default:
 		return false
@@ -694,6 +817,51 @@ func (e SealedSecretsSuite) Valid() bool {
 	}
 }
 
+// Defines values for ServerAccessLevel.
+const (
+	ServerAccessLevelExec ServerAccessLevel = "exec"
+	ServerAccessLevelNone ServerAccessLevel = "none"
+	ServerAccessLevelRead ServerAccessLevel = "read"
+)
+
+// Valid indicates whether the value is a known member of the ServerAccessLevel enum.
+func (e ServerAccessLevel) Valid() bool {
+	switch e {
+	case ServerAccessLevelExec:
+		return true
+	case ServerAccessLevelNone:
+		return true
+	case ServerAccessLevelRead:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ServerLoginMethod.
+const (
+	ServerLoginMethodNone     ServerLoginMethod = "none"
+	ServerLoginMethodPassword ServerLoginMethod = "password"
+	ServerLoginMethodSshCert  ServerLoginMethod = "ssh-cert"
+	ServerLoginMethodSshKey   ServerLoginMethod = "ssh-key"
+)
+
+// Valid indicates whether the value is a known member of the ServerLoginMethod enum.
+func (e ServerLoginMethod) Valid() bool {
+	switch e {
+	case ServerLoginMethodNone:
+		return true
+	case ServerLoginMethodPassword:
+		return true
+	case ServerLoginMethodSshCert:
+		return true
+	case ServerLoginMethodSshKey:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ServerMetaApi.
 const (
 	V1 ServerMetaApi = "v1"
@@ -703,6 +871,27 @@ const (
 func (e ServerMetaApi) Valid() bool {
 	switch e {
 	case V1:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ServerOS.
+const (
+	ServerOSLinux   ServerOS = "linux"
+	ServerOSMacos   ServerOS = "macos"
+	ServerOSWindows ServerOS = "windows"
+)
+
+// Valid indicates whether the value is a known member of the ServerOS enum.
+func (e ServerOS) Valid() bool {
+	switch e {
+	case ServerOSLinux:
+		return true
+	case ServerOSMacos:
+		return true
+	case ServerOSWindows:
 		return true
 	default:
 		return false
@@ -792,16 +981,16 @@ func (e SyncResult) Valid() bool {
 
 // Defines values for TokenScope.
 const (
-	Publish TokenScope = "publish"
-	Read    TokenScope = "read"
+	TokenScopePublish TokenScope = "publish"
+	TokenScopeRead    TokenScope = "read"
 )
 
 // Valid indicates whether the value is a known member of the TokenScope enum.
 func (e TokenScope) Valid() bool {
 	switch e {
-	case Publish:
+	case TokenScopePublish:
 		return true
-	case Read:
+	case TokenScopeRead:
 		return true
 	default:
 		return false
@@ -1088,8 +1277,8 @@ type CatalogItem struct {
 	InstalledPeople int `json:"installed_people"`
 
 	// Kind A resource kind. Kinds are an extension point, so this is not a closed
-	// list; the built-in ones are `skill`, `mcp`, `workflow`, `agent` and
-	// `knowledge`.
+	// list; the built-in ones are `skill`, `mcp`, `workflow`, `agent`,
+	// `knowledge`, `env` (an environment), `server` and `database`.
 	//
 	//
 	// Example: skill
@@ -1149,8 +1338,8 @@ type CatalogResource struct {
 	InstalledPeople int            `json:"installed_people"`
 
 	// Kind A resource kind. Kinds are an extension point, so this is not a closed
-	// list; the built-in ones are `skill`, `mcp`, `workflow`, `agent` and
-	// `knowledge`.
+	// list; the built-in ones are `skill`, `mcp`, `workflow`, `agent`,
+	// `knowledge`, `env` (an environment), `server` and `database`.
 	//
 	//
 	// Example: skill
@@ -1315,6 +1504,70 @@ type CreatedAccessToken struct {
 	Token string `json:"token"`
 }
 
+// DatabaseAccess How far the AI may go on the database through Rigdepot. Takes effect from the access module on; until then it is only described.
+type DatabaseAccess struct {
+	// Level Absent: the default for the tier.
+	Level *DatabaseAccessLevel `json:"level,omitempty"`
+
+	// MaxRows The most rows one query returns.
+	MaxRows *int `json:"max_rows,omitempty"`
+
+	// Timeout How long one query may run, such as `30s`.
+	Timeout *string `json:"timeout,omitempty"`
+}
+
+// DatabaseAccessLevel Absent: the default for the tier.
+type DatabaseAccessLevel string
+
+// DatabaseAccount defines model for DatabaseAccount.
+type DatabaseAccount struct {
+	// Ai `false` - only people use this account; the AI never does.
+	Ai *bool `json:"ai,omitempty"`
+
+	// Password A whole `${secret:NAME}` reference to a secret, the only way a
+	// password or key is written in an environment, server or database. Its
+	// value never passes through the API.
+	//
+	//
+	// Example: ${secret:SHOP_TEST_DB_RO}
+	Password *SecretRef `json:"password,omitempty"`
+	User     string     `json:"user"`
+}
+
+// DatabaseAccounts defines model for DatabaseAccounts.
+type DatabaseAccounts struct {
+	Read  *DatabaseAccount `json:"read,omitempty"`
+	Write *DatabaseAccount `json:"write,omitempty"`
+}
+
+// DatabaseDefinition The definition of a database (`databases/<code>.yaml` without `meta`).
+type DatabaseDefinition struct {
+	// Access How far the AI may go on the database through Rigdepot. Takes effect from the access module on; until then it is only described.
+	Access   *DatabaseAccess   `json:"access,omitempty"`
+	Accounts *DatabaseAccounts `json:"accounts,omitempty"`
+	Database *string           `json:"database,omitempty"`
+	Engine   DatabaseEngine    `json:"engine"`
+
+	// Env A resource's code. Lower-case letters, digits and single hyphens; permanent once published.
+	//
+	// Example: unit-testing
+	Env  ResourceCode `json:"env"`
+	Host *string      `json:"host,omitempty"`
+
+	// Notes Notes on the tables for the AI.
+	Notes   *[]string `json:"notes,omitempty"`
+	Port    *int      `json:"port,omitempty"`
+	Version *string   `json:"version,omitempty"`
+
+	// Via A resource's code. Lower-case letters, digits and single hyphens; permanent once published.
+	//
+	// Example: unit-testing
+	Via *ResourceCode `json:"via,omitempty"`
+}
+
+// DatabaseEngine defines model for DatabaseEngine.
+type DatabaseEngine string
+
 // Definition The kind's own document as it is in the repository (for example the
 // contents of `mcp/<code>.yaml` or `workflows/<code>.yaml`), parsed. Its
 // shape is that kind's JSON Schema; kinds are an extension point, so
@@ -1347,8 +1600,8 @@ type DesiredResource struct {
 	Digest Digest `json:"digest"`
 
 	// Kind A resource kind. Kinds are an extension point, so this is not a closed
-	// list; the built-in ones are `skill`, `mcp`, `workflow`, `agent` and
-	// `knowledge`.
+	// list; the built-in ones are `skill`, `mcp`, `workflow`, `agent`,
+	// `knowledge`, `env` (an environment), `server` and `database`.
 	//
 	//
 	// Example: skill
@@ -1560,8 +1813,8 @@ type Draft struct {
 	Files []ResourceFile `json:"files"`
 
 	// Kind A resource kind. Kinds are an extension point, so this is not a closed
-	// list; the built-in ones are `skill`, `mcp`, `workflow`, `agent` and
-	// `knowledge`.
+	// list; the built-in ones are `skill`, `mcp`, `workflow`, `agent`,
+	// `knowledge`, `env` (an environment), `server` and `database`.
 	//
 	//
 	// Example: skill
@@ -1583,6 +1836,258 @@ type DraftDiff struct {
 	// BaseVersion Absent when nothing was published yet.
 	BaseVersion *int         `json:"base_version,omitempty"`
 	Files       []FileChange `json:"files"`
+}
+
+// EnvAccount A shared test account of the environment. Personal accounts are never registered.
+type EnvAccount struct {
+	Name string `json:"name"`
+
+	// Password A whole `${secret:NAME}` reference to a secret, the only way a
+	// password or key is written in an environment, server or database. Its
+	// value never passes through the API.
+	//
+	//
+	// Example: ${secret:SHOP_TEST_DB_RO}
+	Password *SecretRef `json:"password,omitempty"`
+	User     string     `json:"user"`
+}
+
+// EnvDefinition The definition of an environment (`envs/<code>.yaml` without `meta`).
+type EnvDefinition struct {
+	Accounts *[]EnvAccount    `json:"accounts,omitempty"`
+	Depends  *[]EnvDependency `json:"depends,omitempty"`
+
+	// Rules Rules for the AI, in plain words. They are copied into the environment map; they are not enforced.
+	Rules *[]string `json:"rules,omitempty"`
+
+	// Tier How careful the AI must be with an environment, and everything in it.
+	// A fixed list: checks and the single entry decide by it.
+	Tier EnvTier   `json:"tier"`
+	Urls *[]EnvUrl `json:"urls,omitempty"`
+}
+
+// EnvDependency Something the environment depends on: another environment (`env`), or something outside the repository (`name` and `url`).
+type EnvDependency struct {
+	// Env A resource's code. Lower-case letters, digits and single hyphens; permanent once published.
+	//
+	// Example: unit-testing
+	Env  *ResourceCode `json:"env,omitempty"`
+	Name *string       `json:"name,omitempty"`
+	Note *string       `json:"note,omitempty"`
+	Url  *string       `json:"url,omitempty"`
+}
+
+// EnvMap defines model for EnvMap.
+type EnvMap struct {
+	Databases []EnvMapDatabase `json:"databases"`
+	Envs      []EnvMapEnv      `json:"envs"`
+	Servers   []EnvMapServer   `json:"servers"`
+}
+
+// EnvMapAccount A shared test account, by name only.
+type EnvMapAccount struct {
+	Name string `json:"name"`
+	User string `json:"user"`
+}
+
+// EnvMapDatabase defines model for EnvMapDatabase.
+type EnvMapDatabase struct {
+	// Access How far the AI may go on the database through Rigdepot. Takes effect from the access module on; until then it is only described.
+	Access   *DatabaseAccess         `json:"access,omitempty"`
+	Accounts *EnvMapDatabaseAccounts `json:"accounts,omitempty"`
+
+	// Channels The MCP servers visible to the caller that are this database's channel (their `database`).
+	Channels []ResourceRef `json:"channels"`
+
+	// Code A resource's code. Lower-case letters, digits and single hyphens; permanent once published.
+	//
+	// Example: unit-testing
+	Code     ResourceCode   `json:"code"`
+	Database *string        `json:"database,omitempty"`
+	Engine   DatabaseEngine `json:"engine"`
+
+	// Env A resource's code. Lower-case letters, digits and single hyphens; permanent once published.
+	//
+	// Example: unit-testing
+	Env  ResourceCode `json:"env"`
+	Host *string      `json:"host,omitempty"`
+
+	// MyAccess What the caller can do with an entry. For a server or a database it
+	// follows from the tier, the entry's own level, its channels and the
+	// caller's secrets (and grants, once the access module exists). For an
+	// environment it is the most that any of its servers and databases
+	// allows, or what the tier allows when it has none.
+	MyAccess EnvMyAccess `json:"my_access"`
+	Name     string      `json:"name"`
+	Notes    []string    `json:"notes"`
+
+	// Origin Where the content comes from - a resource repository, an uploaded archive, or a form on the web.
+	Origin *Origin `json:"origin,omitempty"`
+	Port   *int    `json:"port,omitempty"`
+
+	// Scope Who a resource is for - `org` (everyone), `me` (only its author), or a product code.
+	//
+	// Example: org
+	Scope   Scope   `json:"scope"`
+	Summary *string `json:"summary,omitempty"`
+
+	// Tier How careful the AI must be with an environment, and everything in it.
+	// A fixed list: checks and the single entry decide by it.
+	Tier    EnvTier `json:"tier"`
+	Version *string `json:"version,omitempty"`
+
+	// Via A resource's code. Lower-case letters, digits and single hyphens; permanent once published.
+	//
+	// Example: unit-testing
+	Via *ResourceCode `json:"via,omitempty"`
+}
+
+// EnvMapDatabaseAccount An account, by user name only.
+type EnvMapDatabaseAccount struct {
+	// Ai Whether the AI may use it.
+	Ai   bool   `json:"ai"`
+	User string `json:"user"`
+}
+
+// EnvMapDatabaseAccounts defines model for EnvMapDatabaseAccounts.
+type EnvMapDatabaseAccounts struct {
+	// Read An account, by user name only.
+	Read *EnvMapDatabaseAccount `json:"read,omitempty"`
+
+	// Write An account, by user name only.
+	Write *EnvMapDatabaseAccount `json:"write,omitempty"`
+}
+
+// EnvMapEnv defines model for EnvMapEnv.
+type EnvMapEnv struct {
+	Accounts []EnvMapAccount `json:"accounts"`
+
+	// Code A resource's code. Lower-case letters, digits and single hyphens; permanent once published.
+	//
+	// Example: unit-testing
+	Code    ResourceCode    `json:"code"`
+	Depends []EnvDependency `json:"depends"`
+
+	// MyAccess What the caller can do with an entry. For a server or a database it
+	// follows from the tier, the entry's own level, its channels and the
+	// caller's secrets (and grants, once the access module exists). For an
+	// environment it is the most that any of its servers and databases
+	// allows, or what the tier allows when it has none.
+	MyAccess EnvMyAccess `json:"my_access"`
+	Name     string      `json:"name"`
+
+	// Origin Where the content comes from - a resource repository, an uploaded archive, or a form on the web.
+	Origin *Origin  `json:"origin,omitempty"`
+	Rules  []string `json:"rules"`
+
+	// Scope Who a resource is for - `org` (everyone), `me` (only its author), or a product code.
+	//
+	// Example: org
+	Scope   Scope   `json:"scope"`
+	Summary *string `json:"summary,omitempty"`
+
+	// Tier How careful the AI must be with an environment, and everything in it.
+	// A fixed list: checks and the single entry decide by it.
+	Tier EnvTier  `json:"tier"`
+	Urls []EnvUrl `json:"urls"`
+}
+
+// EnvMapServer defines model for EnvMapServer.
+type EnvMapServer struct {
+	// Access How far the AI may go on the server through Rigdepot. Takes effect from the access module on; until then it is only described.
+	Access *ServerAccess `json:"access,omitempty"`
+
+	// Code A resource's code. Lower-case letters, digits and single hyphens; permanent once published.
+	//
+	// Example: unit-testing
+	Code ResourceCode `json:"code"`
+
+	// Env A resource's code. Lower-case letters, digits and single hyphens; permanent once published.
+	//
+	// Example: unit-testing
+	Env  ResourceCode `json:"env"`
+	Host string       `json:"host"`
+
+	// Login How people sign in, without the key or password.
+	Login *EnvMapServerLogin `json:"login,omitempty"`
+
+	// MyAccess What the caller can do with an entry. For a server or a database it
+	// follows from the tier, the entry's own level, its channels and the
+	// caller's secrets (and grants, once the access module exists). For an
+	// environment it is the most that any of its servers and databases
+	// allows, or what the tier allows when it has none.
+	MyAccess EnvMyAccess `json:"my_access"`
+	Name     string      `json:"name"`
+
+	// Origin Where the content comes from - a resource repository, an uploaded archive, or a form on the web.
+	Origin *Origin      `json:"origin,omitempty"`
+	Os     *ServerOS    `json:"os,omitempty"`
+	Paths  []ServerPath `json:"paths"`
+	Role   *string      `json:"role,omitempty"`
+
+	// Scope Who a resource is for - `org` (everyone), `me` (only its author), or a product code.
+	//
+	// Example: org
+	Scope   Scope   `json:"scope"`
+	Summary *string `json:"summary,omitempty"`
+
+	// Tier How careful the AI must be with an environment, and everything in it.
+	// A fixed list: checks and the single entry decide by it.
+	Tier EnvTier `json:"tier"`
+
+	// Via A resource's code. Lower-case letters, digits and single hyphens; permanent once published.
+	//
+	// Example: unit-testing
+	Via *ResourceCode `json:"via,omitempty"`
+}
+
+// EnvMapServerLogin How people sign in, without the key or password.
+type EnvMapServerLogin struct {
+	Method ServerLoginMethod `json:"method"`
+	User   *string           `json:"user,omitempty"`
+}
+
+// EnvMyAccess What the caller can do with an entry. For a server or a database it
+// follows from the tier, the entry's own level, its channels and the
+// caller's secrets (and grants, once the access module exists). For an
+// environment it is the most that any of its servers and databases
+// allows, or what the tier allows when it has none.
+type EnvMyAccess struct {
+	// Level Present with `allowed` and `needs_secret`.
+	Level *EnvMyAccessLevel `json:"level,omitempty"`
+
+	// MissingSecrets With `needs_secret`, what to set.
+	MissingSecrets *[]SecretName `json:"missing_secrets,omitempty"`
+
+	// State `allowed` - the AI may use it through Rigdepot's tools, up to
+	// `level`; `needs_secret` - the same once the caller sets
+	// `missing_secrets`; `no_channel` - nothing connects the AI to it,
+	// it is only described; `not_granted` - the caller has no grant
+	// (every `staging` entry until the access module exists);
+	// `forbidden` - the AI must never connect (every `prod` entry).
+	State EnvMyAccessState `json:"state"`
+}
+
+// EnvMyAccessLevel Present with `allowed` and `needs_secret`.
+type EnvMyAccessLevel string
+
+// EnvMyAccessState `allowed` - the AI may use it through Rigdepot's tools, up to
+// `level`; `needs_secret` - the same once the caller sets
+// `missing_secrets`; `no_channel` - nothing connects the AI to it,
+// it is only described; `not_granted` - the caller has no grant
+// (every `staging` entry until the access module exists);
+// `forbidden` - the AI must never connect (every `prod` entry).
+type EnvMyAccessState string
+
+// EnvTier How careful the AI must be with an environment, and everything in it.
+// A fixed list: checks and the single entry decide by it.
+type EnvTier string
+
+// EnvUrl defines model for EnvUrl.
+type EnvUrl struct {
+	// Name What it is: admin console, API docs…
+	Name string `json:"name"`
+	Url  string `json:"url"`
 }
 
 // Etag The object's current ETag; send it in `If-Match` to change the object.
@@ -1954,8 +2459,8 @@ type JoinRequestList struct {
 type JoinRequestStatus string
 
 // Kind A resource kind. Kinds are an extension point, so this is not a closed
-// list; the built-in ones are `skill`, `mcp`, `workflow`, `agent` and
-// `knowledge`.
+// list; the built-in ones are `skill`, `mcp`, `workflow`, `agent`,
+// `knowledge`, `env` (an environment), `server` and `database`.
 //
 // Example: skill
 type Kind = string
@@ -2030,8 +2535,8 @@ type ManagedResource struct {
 	HasDraft bool `json:"has_draft"`
 
 	// Kind A resource kind. Kinds are an extension point, so this is not a closed
-	// list; the built-in ones are `skill`, `mcp`, `workflow`, `agent` and
-	// `knowledge`.
+	// list; the built-in ones are `skill`, `mcp`, `workflow`, `agent`,
+	// `knowledge`, `env` (an environment), `server` and `database`.
 	//
 	//
 	// Example: skill
@@ -2321,8 +2826,8 @@ type PutDraftRequest struct {
 	Definition Definition `json:"definition"`
 
 	// Kind A resource kind. Kinds are an extension point, so this is not a closed
-	// list; the built-in ones are `skill`, `mcp`, `workflow`, `agent` and
-	// `knowledge`.
+	// list; the built-in ones are `skill`, `mcp`, `workflow`, `agent`,
+	// `knowledge`, `env` (an environment), `server` and `database`.
 	//
 	//
 	// Example: skill
@@ -2411,8 +2916,8 @@ type ResourceRef struct {
 	Code ResourceCode `json:"code"`
 
 	// Kind A resource kind. Kinds are an extension point, so this is not a closed
-	// list; the built-in ones are `skill`, `mcp`, `workflow`, `agent` and
-	// `knowledge`.
+	// list; the built-in ones are `skill`, `mcp`, `workflow`, `agent`,
+	// `knowledge`, `env` (an environment), `server` and `database`.
 	//
 	//
 	// Example: skill
@@ -2453,8 +2958,8 @@ type ResourceSummary struct {
 	HasDraft bool `json:"has_draft"`
 
 	// Kind A resource kind. Kinds are an extension point, so this is not a closed
-	// list; the built-in ones are `skill`, `mcp`, `workflow`, `agent` and
-	// `knowledge`.
+	// list; the built-in ones are `skill`, `mcp`, `workflow`, `agent`,
+	// `knowledge`, `env` (an environment), `server` and `database`.
 	//
 	//
 	// Example: skill
@@ -2598,10 +3103,74 @@ type SecretNeed struct {
 	Name SecretName `json:"name"`
 }
 
+// SecretRef A whole `${secret:NAME}` reference to a secret, the only way a
+// password or key is written in an environment, server or database. Its
+// value never passes through the API.
+//
+// Example: ${secret:SHOP_TEST_DB_RO}
+type SecretRef = string
+
 // SemVer A version number, `MAJOR.MINOR.PATCH` with an optional pre-release suffix.
 //
 // Example: 0.5.0
 type SemVer = string
+
+// ServerAccess How far the AI may go on the server through Rigdepot. Takes effect from the access module on; until then it is only described.
+type ServerAccess struct {
+	// Allow Commands allowed at `read`; may narrow the built-in list, never widen it.
+	Allow *[]string `json:"allow,omitempty"`
+
+	// Level Absent: the default for the tier.
+	Level *ServerAccessLevel `json:"level,omitempty"`
+}
+
+// ServerAccessLevel Absent: the default for the tier.
+type ServerAccessLevel string
+
+// ServerDefinition The definition of a server (`servers/<code>.yaml` without `meta`).
+type ServerDefinition struct {
+	// Access How far the AI may go on the server through Rigdepot. Takes effect from the access module on; until then it is only described.
+	Access *ServerAccess `json:"access,omitempty"`
+
+	// Env A resource's code. Lower-case letters, digits and single hyphens; permanent once published.
+	//
+	// Example: unit-testing
+	Env   ResourceCode  `json:"env"`
+	Host  string        `json:"host"`
+	Login *ServerLogin  `json:"login,omitempty"`
+	Os    *ServerOS     `json:"os,omitempty"`
+	Paths *[]ServerPath `json:"paths,omitempty"`
+	Role  *string       `json:"role,omitempty"`
+
+	// Via A resource's code. Lower-case letters, digits and single hyphens; permanent once published.
+	//
+	// Example: unit-testing
+	Via *ResourceCode `json:"via,omitempty"`
+}
+
+// ServerLogin defines model for ServerLogin.
+type ServerLogin struct {
+	// Key A whole `${secret:NAME}` reference to a secret, the only way a
+	// password or key is written in an environment, server or database. Its
+	// value never passes through the API.
+	//
+	//
+	// Example: ${secret:SHOP_TEST_DB_RO}
+	Key    *SecretRef        `json:"key,omitempty"`
+	Method ServerLoginMethod `json:"method"`
+
+	// Password A whole `${secret:NAME}` reference to a secret, the only way a
+	// password or key is written in an environment, server or database. Its
+	// value never passes through the API.
+	//
+	//
+	// Example: ${secret:SHOP_TEST_DB_RO}
+	Password *SecretRef `json:"password,omitempty"`
+	User     *string    `json:"user,omitempty"`
+}
+
+// ServerLoginMethod defines model for ServerLoginMethod.
+type ServerLoginMethod string
 
 // ServerMeta defines model for ServerMeta.
 type ServerMeta struct {
@@ -2636,6 +3205,15 @@ type ServerMeta struct {
 
 // ServerMetaApi defines model for ServerMeta.Api.
 type ServerMetaApi string
+
+// ServerOS defines model for ServerOS.
+type ServerOS string
+
+// ServerPath defines model for ServerPath.
+type ServerPath struct {
+	Note *string `json:"note,omitempty"`
+	Path string  `json:"path"`
+}
 
 // SetSecretRequest defines model for SetSecretRequest.
 type SetSecretRequest struct {
@@ -3033,8 +3611,8 @@ type InviteId = Id
 type InviteToken = string
 
 // KindFilter A resource kind. Kinds are an extension point, so this is not a closed
-// list; the built-in ones are `skill`, `mcp`, `workflow`, `agent` and
-// `knowledge`.
+// list; the built-in ones are `skill`, `mcp`, `workflow`, `agent`,
+// `knowledge`, `env` (an environment), `server` and `database`.
 //
 // Example: skill
 type KindFilter = Kind
@@ -4112,6 +4690,20 @@ type ClientInterface interface {
 	// Corresponds with DELETE /api/v1/me/devices/{device_id} (the `SignOutDevice` operationId).
 	SignOutDevice(ctx context.Context, deviceId DeviceId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetMyEnvMap My environment map
+	//
+	// The environments, servers and databases visible to me (the
+	// organisation scope, my products and my own), with what I can do
+	// with each: the same entries the environment map skill is written
+	// from, for the console's environments page and `rgd env`. An entry
+	// describes where things are and what must not be done; it never
+	// carries a password, key or token, nor a `${secret:NAME}` reference.
+	// Servers and databases follow their environment's tier. Empty lists
+	// when nothing is visible.
+	//
+	// Corresponds with GET /api/v1/me/envmap (the `GetMyEnvMap` operationId).
+	GetMyEnvMap(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListMyJoinRequests My requests to join products
 	//
 	// Corresponds with GET /api/v1/me/join-requests (the `ListMyJoinRequests` operationId).
@@ -4449,12 +5041,20 @@ type ClientInterface interface {
 	// PutDraftWithBody Register a resource on the web, or replace its draft
 	//
 	// For kinds whose whole content is one document: an MCP server, a
-	// knowledge pointer. The definition is the kind's own document, as it
-	// would be in the repository, with secrets written as
-	// `${secret:NAME}`; a plain-text secret is refused
-	// (`400 resource.plaintext_secret`). The first draft creates the
-	// resource (origin `web`). Resources imported from a repository are
-	// changed in the repository (`409 resource.from_repository`).
+	// knowledge pointer, an environment, a server, a database. The
+	// definition is the kind's own document, as it would be in the
+	// repository, with secrets written as `${secret:NAME}`; a plain-text
+	// secret is refused (`400 resource.plaintext_secret`). The first draft
+	// creates the resource (origin `web`). Resources imported from a
+	// repository are changed in the repository
+	// (`409 resource.from_repository`).
+	//
+	// For an environment, a server or a database the definition has the
+	// shape of `EnvDefinition`, `ServerDefinition` or `DatabaseDefinition`:
+	// every password and key is a whole `${secret:NAME}` reference, never
+	// part of a longer string. An environment in the `me` scope must be of
+	// tier `dev`, and a server or database in the `me` scope must belong to
+	// one (`400 resource.personal_env_not_dev`).
 	//
 	// When the resource already has a draft, `If-Match` with its ETag is
 	// required. Saving runs the same checks as an import.
@@ -4467,12 +5067,20 @@ type ClientInterface interface {
 	// PutDraft Register a resource on the web, or replace its draft
 	//
 	// For kinds whose whole content is one document: an MCP server, a
-	// knowledge pointer. The definition is the kind's own document, as it
-	// would be in the repository, with secrets written as
-	// `${secret:NAME}`; a plain-text secret is refused
-	// (`400 resource.plaintext_secret`). The first draft creates the
-	// resource (origin `web`). Resources imported from a repository are
-	// changed in the repository (`409 resource.from_repository`).
+	// knowledge pointer, an environment, a server, a database. The
+	// definition is the kind's own document, as it would be in the
+	// repository, with secrets written as `${secret:NAME}`; a plain-text
+	// secret is refused (`400 resource.plaintext_secret`). The first draft
+	// creates the resource (origin `web`). Resources imported from a
+	// repository are changed in the repository
+	// (`409 resource.from_repository`).
+	//
+	// For an environment, a server or a database the definition has the
+	// shape of `EnvDefinition`, `ServerDefinition` or `DatabaseDefinition`:
+	// every password and key is a whole `${secret:NAME}` reference, never
+	// part of a longer string. An environment in the `me` scope must be of
+	// tier `dev`, and a server or database in the `me` scope must belong to
+	// one (`400 resource.personal_env_not_dev`).
 	//
 	// When the resource already has a draft, `If-Match` with its ETag is
 	// required. Saving runs the same checks as an import.
@@ -6092,6 +6700,30 @@ func (c *Client) SignOutDevice(ctx context.Context, deviceId DeviceId, reqEditor
 	return c.Client.Do(req)
 }
 
+// GetMyEnvMap My environment map
+//
+// The environments, servers and databases visible to me (the
+// organisation scope, my products and my own), with what I can do
+// with each: the same entries the environment map skill is written
+// from, for the console's environments page and `rgd env`. An entry
+// describes where things are and what must not be done; it never
+// carries a password, key or token, nor a `${secret:NAME}` reference.
+// Servers and databases follow their environment's tier. Empty lists
+// when nothing is visible.
+//
+// Corresponds with GET /api/v1/me/envmap (the `GetMyEnvMap` operationId).
+func (c *Client) GetMyEnvMap(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetMyEnvMapRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListMyJoinRequests My requests to join products
 //
 // Corresponds with GET /api/v1/me/join-requests (the `ListMyJoinRequests` operationId).
@@ -6819,12 +7451,20 @@ func (c *Client) GetDraft(ctx context.Context, code ResourceCode, reqEditors ...
 // PutDraftWithBody Register a resource on the web, or replace its draft
 //
 // For kinds whose whole content is one document: an MCP server, a
-// knowledge pointer. The definition is the kind's own document, as it
-// would be in the repository, with secrets written as
-// `${secret:NAME}`; a plain-text secret is refused
-// (`400 resource.plaintext_secret`). The first draft creates the
-// resource (origin `web`). Resources imported from a repository are
-// changed in the repository (`409 resource.from_repository`).
+// knowledge pointer, an environment, a server, a database. The
+// definition is the kind's own document, as it would be in the
+// repository, with secrets written as `${secret:NAME}`; a plain-text
+// secret is refused (`400 resource.plaintext_secret`). The first draft
+// creates the resource (origin `web`). Resources imported from a
+// repository are changed in the repository
+// (`409 resource.from_repository`).
+//
+// For an environment, a server or a database the definition has the
+// shape of `EnvDefinition`, `ServerDefinition` or `DatabaseDefinition`:
+// every password and key is a whole `${secret:NAME}` reference, never
+// part of a longer string. An environment in the `me` scope must be of
+// tier `dev`, and a server or database in the `me` scope must belong to
+// one (`400 resource.personal_env_not_dev`).
 //
 // When the resource already has a draft, `If-Match` with its ETag is
 // required. Saving runs the same checks as an import.
@@ -6847,12 +7487,20 @@ func (c *Client) PutDraftWithBody(ctx context.Context, code ResourceCode, params
 // PutDraft Register a resource on the web, or replace its draft
 //
 // For kinds whose whole content is one document: an MCP server, a
-// knowledge pointer. The definition is the kind's own document, as it
-// would be in the repository, with secrets written as
-// `${secret:NAME}`; a plain-text secret is refused
-// (`400 resource.plaintext_secret`). The first draft creates the
-// resource (origin `web`). Resources imported from a repository are
-// changed in the repository (`409 resource.from_repository`).
+// knowledge pointer, an environment, a server, a database. The
+// definition is the kind's own document, as it would be in the
+// repository, with secrets written as `${secret:NAME}`; a plain-text
+// secret is refused (`400 resource.plaintext_secret`). The first draft
+// creates the resource (origin `web`). Resources imported from a
+// repository are changed in the repository
+// (`409 resource.from_repository`).
+//
+// For an environment, a server or a database the definition has the
+// shape of `EnvDefinition`, `ServerDefinition` or `DatabaseDefinition`:
+// every password and key is a whole `${secret:NAME}` reference, never
+// part of a longer string. An environment in the `me` scope must be of
+// tier `dev`, and a server or database in the `me` scope must belong to
+// one (`400 resource.personal_env_not_dev`).
 //
 // When the resource already has a draft, `If-Match` with its ETag is
 // required. Saving runs the same checks as an import.
@@ -10017,6 +10665,33 @@ func NewSignOutDeviceRequest(server string, deviceId DeviceId) (*http.Request, e
 	}
 
 	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetMyEnvMapRequest constructs an http.Request for the GetMyEnvMap method
+func NewGetMyEnvMapRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/me/envmap"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -13435,6 +14110,22 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /api/v1/me/devices/{device_id} (the `SignOutDevice` operationId).
 	SignOutDeviceWithResponse(ctx context.Context, deviceId DeviceId, reqEditors ...RequestEditorFn) (*SignOutDeviceResponse, error)
 
+	// GetMyEnvMapWithResponse My environment map
+	//
+	// The environments, servers and databases visible to me (the
+	// organisation scope, my products and my own), with what I can do
+	// with each: the same entries the environment map skill is written
+	// from, for the console's environments page and `rgd env`. An entry
+	// describes where things are and what must not be done; it never
+	// carries a password, key or token, nor a `${secret:NAME}` reference.
+	// Servers and databases follow their environment's tier. Empty lists
+	// when nothing is visible.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/me/envmap (the `GetMyEnvMap` operationId).
+	GetMyEnvMapWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetMyEnvMapResponse, error)
+
 	// ListMyJoinRequestsWithResponse My requests to join products
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -13806,12 +14497,20 @@ type ClientWithResponsesInterface interface {
 	// PutDraftWithBodyWithResponse Register a resource on the web, or replace its draft
 	//
 	// For kinds whose whole content is one document: an MCP server, a
-	// knowledge pointer. The definition is the kind's own document, as it
-	// would be in the repository, with secrets written as
-	// `${secret:NAME}`; a plain-text secret is refused
-	// (`400 resource.plaintext_secret`). The first draft creates the
-	// resource (origin `web`). Resources imported from a repository are
-	// changed in the repository (`409 resource.from_repository`).
+	// knowledge pointer, an environment, a server, a database. The
+	// definition is the kind's own document, as it would be in the
+	// repository, with secrets written as `${secret:NAME}`; a plain-text
+	// secret is refused (`400 resource.plaintext_secret`). The first draft
+	// creates the resource (origin `web`). Resources imported from a
+	// repository are changed in the repository
+	// (`409 resource.from_repository`).
+	//
+	// For an environment, a server or a database the definition has the
+	// shape of `EnvDefinition`, `ServerDefinition` or `DatabaseDefinition`:
+	// every password and key is a whole `${secret:NAME}` reference, never
+	// part of a longer string. An environment in the `me` scope must be of
+	// tier `dev`, and a server or database in the `me` scope must belong to
+	// one (`400 resource.personal_env_not_dev`).
 	//
 	// When the resource already has a draft, `If-Match` with its ETag is
 	// required. Saving runs the same checks as an import.
@@ -13824,12 +14523,20 @@ type ClientWithResponsesInterface interface {
 	// PutDraftWithResponse Register a resource on the web, or replace its draft
 	//
 	// For kinds whose whole content is one document: an MCP server, a
-	// knowledge pointer. The definition is the kind's own document, as it
-	// would be in the repository, with secrets written as
-	// `${secret:NAME}`; a plain-text secret is refused
-	// (`400 resource.plaintext_secret`). The first draft creates the
-	// resource (origin `web`). Resources imported from a repository are
-	// changed in the repository (`409 resource.from_repository`).
+	// knowledge pointer, an environment, a server, a database. The
+	// definition is the kind's own document, as it would be in the
+	// repository, with secrets written as `${secret:NAME}`; a plain-text
+	// secret is refused (`400 resource.plaintext_secret`). The first draft
+	// creates the resource (origin `web`). Resources imported from a
+	// repository are changed in the repository
+	// (`409 resource.from_repository`).
+	//
+	// For an environment, a server or a database the definition has the
+	// shape of `EnvDefinition`, `ServerDefinition` or `DatabaseDefinition`:
+	// every password and key is a whole `${secret:NAME}` reference, never
+	// part of a longer string. An environment in the `me` scope must be of
+	// tier `dev`, and a server or database in the `me` scope must belong to
+	// one (`400 resource.personal_env_not_dev`).
 	//
 	// When the resource already has a draft, `If-Match` with its ETag is
 	// required. Saving runs the same checks as an import.
@@ -16610,6 +17317,54 @@ func (r SignOutDeviceResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r SignOutDeviceResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetMyEnvMapResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *EnvMap
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetMyEnvMapResponse) GetJSON200() *EnvMap {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r GetMyEnvMapResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetMyEnvMapResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetMyEnvMapResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetMyEnvMapResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetMyEnvMapResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -20923,6 +21678,28 @@ func (c *ClientWithResponses) SignOutDeviceWithResponse(ctx context.Context, dev
 	return ParseSignOutDeviceResponse(rsp)
 }
 
+// GetMyEnvMapWithResponse My environment map
+//
+// The environments, servers and databases visible to me (the
+// organisation scope, my products and my own), with what I can do
+// with each: the same entries the environment map skill is written
+// from, for the console's environments page and `rgd env`. An entry
+// describes where things are and what must not be done; it never
+// carries a password, key or token, nor a `${secret:NAME}` reference.
+// Servers and databases follow their environment's tier. Empty lists
+// when nothing is visible.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/me/envmap (the `GetMyEnvMap` operationId).
+func (c *ClientWithResponses) GetMyEnvMapWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetMyEnvMapResponse, error) {
+	rsp, err := c.GetMyEnvMap(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetMyEnvMapResponse(rsp)
+}
+
 // ListMyJoinRequestsWithResponse My requests to join products
 //
 // Returns a wrapper object for the known response body format(s).
@@ -21528,12 +22305,20 @@ func (c *ClientWithResponses) GetDraftWithResponse(ctx context.Context, code Res
 // PutDraftWithBodyWithResponse Register a resource on the web, or replace its draft
 //
 // For kinds whose whole content is one document: an MCP server, a
-// knowledge pointer. The definition is the kind's own document, as it
-// would be in the repository, with secrets written as
-// `${secret:NAME}`; a plain-text secret is refused
-// (`400 resource.plaintext_secret`). The first draft creates the
-// resource (origin `web`). Resources imported from a repository are
-// changed in the repository (`409 resource.from_repository`).
+// knowledge pointer, an environment, a server, a database. The
+// definition is the kind's own document, as it would be in the
+// repository, with secrets written as `${secret:NAME}`; a plain-text
+// secret is refused (`400 resource.plaintext_secret`). The first draft
+// creates the resource (origin `web`). Resources imported from a
+// repository are changed in the repository
+// (`409 resource.from_repository`).
+//
+// For an environment, a server or a database the definition has the
+// shape of `EnvDefinition`, `ServerDefinition` or `DatabaseDefinition`:
+// every password and key is a whole `${secret:NAME}` reference, never
+// part of a longer string. An environment in the `me` scope must be of
+// tier `dev`, and a server or database in the `me` scope must belong to
+// one (`400 resource.personal_env_not_dev`).
 //
 // When the resource already has a draft, `If-Match` with its ETag is
 // required. Saving runs the same checks as an import.
@@ -21552,12 +22337,20 @@ func (c *ClientWithResponses) PutDraftWithBodyWithResponse(ctx context.Context, 
 // PutDraftWithResponse Register a resource on the web, or replace its draft
 //
 // For kinds whose whole content is one document: an MCP server, a
-// knowledge pointer. The definition is the kind's own document, as it
-// would be in the repository, with secrets written as
-// `${secret:NAME}`; a plain-text secret is refused
-// (`400 resource.plaintext_secret`). The first draft creates the
-// resource (origin `web`). Resources imported from a repository are
-// changed in the repository (`409 resource.from_repository`).
+// knowledge pointer, an environment, a server, a database. The
+// definition is the kind's own document, as it would be in the
+// repository, with secrets written as `${secret:NAME}`; a plain-text
+// secret is refused (`400 resource.plaintext_secret`). The first draft
+// creates the resource (origin `web`). Resources imported from a
+// repository are changed in the repository
+// (`409 resource.from_repository`).
+//
+// For an environment, a server or a database the definition has the
+// shape of `EnvDefinition`, `ServerDefinition` or `DatabaseDefinition`:
+// every password and key is a whole `${secret:NAME}` reference, never
+// part of a longer string. An environment in the `me` scope must be of
+// tier `dev`, and a server or database in the `me` scope must belong to
+// one (`400 resource.personal_env_not_dev`).
 //
 // When the resource already has a draft, `If-Match` with its ETag is
 // required. Saving runs the same checks as an import.
@@ -23976,6 +24769,39 @@ func ParseSignOutDeviceResponse(rsp *http.Response) (*SignOutDeviceResponse, err
 	switch {
 	case rsp.StatusCode == 204:
 		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetMyEnvMapResponse parses an HTTP response from a GetMyEnvMapWithResponse call
+func ParseGetMyEnvMapResponse(rsp *http.Response) (*GetMyEnvMapResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetMyEnvMapResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest EnvMap
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Problem

@@ -372,3 +372,152 @@ func TestBrokenExamplesAreCaught(t *testing.T) {
 		t.Errorf("unknown field not reported: %v", unknown)
 	}
 }
+
+// credentialField is a field name that would hold a password, key or token.
+var credentialField = regexp.MustCompile(`(?i)^(password|passwd|pass|key|private_key|token|secret|credential|credentials|dsn|connection_string)$`)
+
+// walkProperties calls visit for every property reachable from ref, following
+// references, items and additional properties, each schema once.
+func walkProperties(ref *openapi3.SchemaRef, at string, seen map[*openapi3.Schema]bool, visit func(at, name string, prop *openapi3.SchemaRef)) {
+	if ref == nil || ref.Value == nil || seen[ref.Value] {
+		return
+	}
+	seen[ref.Value] = true
+	s := ref.Value
+	for _, name := range slices.Sorted(maps.Keys(s.Properties)) {
+		prop := s.Properties[name]
+		visit(at, name, prop)
+		walkProperties(prop, at+"."+name, seen, visit)
+	}
+	walkProperties(s.Items, at+"[]", seen, visit)
+	walkProperties(s.AdditionalProperties.Schema, at+".*", seen, visit)
+	for _, sub := range slices.Concat(s.OneOf, s.AnyOf, s.AllOf) {
+		walkProperties(sub, at, seen, visit)
+	}
+}
+
+func findOperation(t *testing.T, doc *openapi3.T, id string) operation {
+	t.Helper()
+	for _, o := range operations(doc) {
+		if o.op.OperationID == id {
+			return o
+		}
+	}
+	t.Fatalf("no operation %s", id)
+	return operation{}
+}
+
+// TestEnvMapCarriesNoCredentials pins the environment map: no field of its
+// answer can hold a password, key or token, and its examples carry no secret
+// reference either. The console and `rgd env` show it as it is.
+func TestEnvMapCarriesNoCredentials(t *testing.T) {
+	doc := load(t, Spec)
+	o := findOperation(t, doc, "getMyEnvMap")
+	if o.method != http.MethodGet || o.path != "/api/v1/me/envmap" {
+		t.Errorf("getMyEnvMap is %s", o)
+	}
+	mt := o.op.Responses.Value("200").Value.Content.Get("application/json")
+	if mt == nil || mt.Schema == nil || !strings.HasSuffix(mt.Schema.Ref, "/EnvMap") {
+		t.Fatalf("getMyEnvMap does not answer with EnvMap")
+	}
+	fields := 0
+	walkProperties(mt.Schema, "EnvMap", map[*openapi3.Schema]bool{}, func(at, name string, prop *openapi3.SchemaRef) {
+		fields++
+		if credentialField.MatchString(name) || strings.HasSuffix(prop.Ref, "/SecretRef") ||
+			(prop.Value != nil && prop.Value.Items != nil && strings.HasSuffix(prop.Value.Items.Ref, "/SecretRef")) {
+			t.Errorf("%s.%s: the environment map carries a credential field", at, name)
+		}
+	})
+	if fields < 30 {
+		t.Errorf("only %d fields reached from EnvMap; the walk is broken", fields)
+	}
+	examples := examplesOf(mt)
+	if len(examples) == 0 {
+		t.Fatal("getMyEnvMap has no example")
+	}
+	for name, v := range examples {
+		data, err := json.Marshal(v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(data), "${secret:") {
+			t.Errorf("getMyEnvMap example %q contains a secret reference", name)
+		}
+	}
+}
+
+// TestEnvDefinitionsTakeOnlySecretReferences pins the definitions people
+// register environments, servers and databases with: every field that holds
+// a password or a key is a SecretRef, which only a whole ${secret:NAME}
+// matches.
+func TestEnvDefinitionsTakeOnlySecretReferences(t *testing.T) {
+	doc := load(t, Spec)
+	for _, name := range []string{"EnvDefinition", "ServerDefinition", "DatabaseDefinition"} {
+		ref := doc.Components.Schemas[name]
+		if ref == nil {
+			t.Errorf("no schema %s", name)
+			continue
+		}
+		credentials := 0
+		walkProperties(ref, name, map[*openapi3.Schema]bool{}, func(at, field string, prop *openapi3.SchemaRef) {
+			if !credentialField.MatchString(field) {
+				return
+			}
+			credentials++
+			if !strings.HasSuffix(prop.Ref, "/SecretRef") {
+				t.Errorf("%s.%s holds a credential but is not a SecretRef", at, field)
+			}
+		})
+		if name != "EnvDefinition" && credentials < 1 || name == "EnvDefinition" && credentials != 1 {
+			t.Errorf("%s: %d credential fields; the walk or the schema changed", name, credentials)
+		}
+	}
+	ref := doc.Components.Schemas["SecretRef"].Value
+	for value, ok := range map[string]bool{
+		"${secret:SHOP_TEST_DB_RO}": true,
+		"${secret:X}":               false, // too short for a SecretName
+		"hunter2":                   false,
+		"mysql://ai_ro:${secret:SHOP_TEST_DB_RO}@db/shop": false,
+		"Bearer ${secret:SHOP_TOKEN}":                     false,
+		"${secret:SHOP_TEST_DB_RO} ":                      false,
+		"${secret:shop_test}":                             false,
+		"${secret:A}${secret:B}":                          false,
+	} {
+		err := ref.VisitJSON(value)
+		if ok && err != nil {
+			t.Errorf("SecretRef rejects %q: %v", value, err)
+		}
+		if !ok && err == nil {
+			t.Errorf("SecretRef accepts %q", value)
+		}
+	}
+}
+
+// TestEnvRegistrationExamples checks that registering each of the three kinds
+// on the web has an example, and that its definition matches that kind's
+// schema exactly: the definition itself is free-form in PutDraftRequest, so
+// nothing else would notice a typo.
+func TestEnvRegistrationExamples(t *testing.T) {
+	doc := load(t, Spec)
+	o := findOperation(t, doc, "putDraft")
+	examples := examplesOf(o.op.RequestBody.Value.Content.Get("application/json"))
+	for kind, schema := range map[string]string{"env": "EnvDefinition", "server": "ServerDefinition", "database": "DatabaseDefinition"} {
+		value, ok := examples[kind]
+		if !ok {
+			t.Errorf("putDraft has no %s example", kind)
+			continue
+		}
+		body, _ := normalize(t, value).(map[string]any)
+		if body["kind"] != kind {
+			t.Errorf("putDraft example %s: kind is %v", kind, body["kind"])
+		}
+		def := body["definition"]
+		s := doc.Components.Schemas[schema].Value
+		if err := s.VisitJSON(def, openapi3.VisitAsRequest(), openapi3.MultiErrors(), openapi3.EnableFormatValidation()); err != nil {
+			t.Errorf("putDraft example %s does not match %s: %v", kind, schema, err)
+		}
+		for _, unknown := range unknownFields(s, def, "") {
+			t.Errorf("putDraft example %s has a field %s does not define: %s", kind, schema, unknown)
+		}
+	}
+}

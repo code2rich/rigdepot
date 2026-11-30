@@ -624,6 +624,29 @@ paths:
         '204': { description: Deleted. }
         default: { $ref: '#/components/responses/Problem' }
 
+  /api/v1/me/envmap:
+    get:
+      operationId: getMyEnvMap
+      summary: My environment map
+      description: |
+        The environments, servers and databases visible to me (the
+        organisation scope, my products and my own), with what I can do
+        with each: the same entries the environment map skill is written
+        from, for the console's environments page and `rgd env`. An entry
+        describes where things are and what must not be done; it never
+        carries a password, key or token, nor a `${secret:NAME}` reference.
+        Servers and databases follow their environment's tier. Empty lists
+        when nothing is visible.
+      tags: [me]
+      responses:
+        '200':
+          description: Each list by tier (dev, test, staging, prod), then by code.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EnvMap' }
+              examples: { shop: { $ref: '#/components/examples/EnvMapShop' } }
+        default: { $ref: '#/components/responses/Problem' }
+
   /api/v1/me/join-requests:
     get:
       operationId: listMyJoinRequests
@@ -1303,12 +1326,20 @@ paths:
       summary: Register a resource on the web, or replace its draft
       description: |
         For kinds whose whole content is one document: an MCP server, a
-        knowledge pointer. The definition is the kind's own document, as it
-        would be in the repository, with secrets written as
-        `${secret:NAME}`; a plain-text secret is refused
-        (`400 resource.plaintext_secret`). The first draft creates the
-        resource (origin `web`). Resources imported from a repository are
-        changed in the repository (`409 resource.from_repository`).
+        knowledge pointer, an environment, a server, a database. The
+        definition is the kind's own document, as it would be in the
+        repository, with secrets written as `${secret:NAME}`; a plain-text
+        secret is refused (`400 resource.plaintext_secret`). The first draft
+        creates the resource (origin `web`). Resources imported from a
+        repository are changed in the repository
+        (`409 resource.from_repository`).
+
+        For an environment, a server or a database the definition has the
+        shape of `EnvDefinition`, `ServerDefinition` or `DatabaseDefinition`:
+        every password and key is a whole `${secret:NAME}` reference, never
+        part of a longer string. An environment in the `me` scope must be of
+        tier `dev`, and a server or database in the `me` scope must belong to
+        one (`400 resource.personal_env_not_dev`).
 
         When the resource already has a draft, `If-Match` with its ETag is
         required. Saving runs the same checks as an import.
@@ -1323,14 +1354,20 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/PutDraftRequest' }
-            example:
-              kind: mcp
-              meta: { name: Jira, summary: Reads and writes issues and sprints., stages: [requirement, develop, test], scope: org, policy: required, secrets: [JIRA_API_TOKEN] }
-              definition:
-                transport: http
-                url: https://jira-mcp.example.com/mcp
-                headers: { Authorization: 'Bearer ${secret:JIRA_API_TOKEN}' }
-                delivery: native
+            examples:
+              mcp:
+                summary: An MCP server
+                value:
+                  kind: mcp
+                  meta: { name: Jira, summary: Reads and writes issues and sprints., stages: [requirement, develop, test], scope: org, policy: required, secrets: [JIRA_API_TOKEN] }
+                  definition:
+                    transport: http
+                    url: https://jira-mcp.example.com/mcp
+                    headers: { Authorization: 'Bearer ${secret:JIRA_API_TOKEN}' }
+                    delivery: native
+              env: { $ref: '#/components/examples/PutDraftEnv' }
+              server: { $ref: '#/components/examples/PutDraftServer' }
+              database: { $ref: '#/components/examples/PutDraftDatabase' }
       responses:
         '200':
           description: The draft was replaced.
@@ -3193,8 +3230,8 @@ components:
       type: string
       description: |
         A resource kind. Kinds are an extension point, so this is not a closed
-        list; the built-in ones are `skill`, `mcp`, `workflow`, `agent` and
-        `knowledge`.
+        list; the built-in ones are `skill`, `mcp`, `workflow`, `agent`,
+        `knowledge`, `env` (an environment), `server` and `database`.
       pattern: '^[a-z][a-z0-9-]{1,31}$'
       example: skill
     ToolId:
@@ -4084,6 +4121,240 @@ components:
         devices: { type: integer, minimum: 0 }
         referenced_by: { type: array, description: Workflows and agents that use it., items: { $ref: '#/components/schemas/ResourceRef' } }
 
+    # ---------------------------------------------------------- environments
+    EnvTier:
+      type: string
+      enum: [dev, test, staging, prod]
+      description: |
+        How careful the AI must be with an environment, and everything in it.
+        A fixed list: checks and the single entry decide by it.
+    SecretRef:
+      type: string
+      description: |
+        A whole `${secret:NAME}` reference to a secret, the only way a
+        password or key is written in an environment, server or database. Its
+        value never passes through the API.
+      pattern: '^\$\{secret:[A-Z][A-Z0-9_]{1,63}\}$'
+      example: '${secret:SHOP_TEST_DB_RO}'
+    EnvUrl:
+      type: object
+      required: [name, url]
+      properties:
+        name: { type: string, description: 'What it is: admin console, API docs…' }
+        url: { type: string, format: uri }
+    EnvAccount:
+      type: object
+      description: A shared test account of the environment. Personal accounts are never registered.
+      required: [name, user]
+      properties:
+        name: { type: string }
+        user: { type: string }
+        password: { $ref: '#/components/schemas/SecretRef' }
+    EnvDependency:
+      type: object
+      description: 'Something the environment depends on: another environment (`env`), or something outside the repository (`name` and `url`).'
+      properties:
+        env: { $ref: '#/components/schemas/ResourceCode' }
+        name: { type: string }
+        url: { type: string, format: uri }
+        note: { type: string }
+    EnvDefinition:
+      type: object
+      description: 'The definition of an environment (`envs/<code>.yaml` without `meta`).'
+      required: [tier]
+      properties:
+        tier: { $ref: '#/components/schemas/EnvTier' }
+        urls: { type: array, items: { $ref: '#/components/schemas/EnvUrl' } }
+        accounts: { type: array, items: { $ref: '#/components/schemas/EnvAccount' } }
+        depends: { type: array, items: { $ref: '#/components/schemas/EnvDependency' } }
+        rules: { type: array, description: 'Rules for the AI, in plain words. They are copied into the environment map; they are not enforced.', items: { type: string } }
+    ServerOS:
+      type: string
+      enum: [linux, windows, macos]
+    ServerLoginMethod:
+      type: string
+      enum: [ssh-key, ssh-cert, password, none]
+    ServerLogin:
+      type: object
+      required: [method]
+      properties:
+        method: { $ref: '#/components/schemas/ServerLoginMethod' }
+        user: { type: string }
+        key: { $ref: '#/components/schemas/SecretRef' }
+        password: { $ref: '#/components/schemas/SecretRef' }
+    ServerPath:
+      type: object
+      required: [path]
+      properties:
+        path: { type: string }
+        note: { type: string }
+    ServerAccess:
+      type: object
+      description: How far the AI may go on the server through Rigdepot. Takes effect from the access module on; until then it is only described.
+      properties:
+        level: { type: string, enum: [none, read, exec], description: 'Absent: the default for the tier.' }
+        allow: { type: array, description: 'Commands allowed at `read`; may narrow the built-in list, never widen it.', items: { type: string } }
+    ServerDefinition:
+      type: object
+      description: 'The definition of a server (`servers/<code>.yaml` without `meta`).'
+      required: [env, host]
+      properties:
+        env: { $ref: '#/components/schemas/ResourceCode' }
+        host: { type: string }
+        os: { $ref: '#/components/schemas/ServerOS' }
+        role: { type: string }
+        via: { $ref: '#/components/schemas/ResourceCode' }
+        login: { $ref: '#/components/schemas/ServerLogin' }
+        paths: { type: array, items: { $ref: '#/components/schemas/ServerPath' } }
+        access: { $ref: '#/components/schemas/ServerAccess' }
+    DatabaseEngine:
+      type: string
+      enum: [postgres, mysql, sqlite, redis, mongodb, other]
+    DatabaseAccount:
+      type: object
+      required: [user]
+      properties:
+        user: { type: string }
+        password: { $ref: '#/components/schemas/SecretRef' }
+        ai: { type: boolean, description: '`false` - only people use this account; the AI never does.' }
+    DatabaseAccounts:
+      type: object
+      properties:
+        read: { $ref: '#/components/schemas/DatabaseAccount' }
+        write: { $ref: '#/components/schemas/DatabaseAccount' }
+    DatabaseAccess:
+      type: object
+      description: How far the AI may go on the database through Rigdepot. Takes effect from the access module on; until then it is only described.
+      properties:
+        level: { type: string, enum: [none, read, write], description: 'Absent: the default for the tier.' }
+        max_rows: { type: integer, minimum: 1, description: The most rows one query returns. }
+        timeout: { type: string, pattern: '^[0-9]+(ms|s|m)$', description: 'How long one query may run, such as `30s`.' }
+    DatabaseDefinition:
+      type: object
+      description: 'The definition of a database (`databases/<code>.yaml` without `meta`).'
+      required: [env, engine]
+      properties:
+        env: { $ref: '#/components/schemas/ResourceCode' }
+        engine: { $ref: '#/components/schemas/DatabaseEngine' }
+        version: { type: string }
+        host: { type: string }
+        port: { type: integer, minimum: 1, maximum: 65535 }
+        database: { type: string }
+        via: { $ref: '#/components/schemas/ResourceCode' }
+        accounts: { $ref: '#/components/schemas/DatabaseAccounts' }
+        notes: { type: array, description: Notes on the tables for the AI., items: { type: string } }
+        access: { $ref: '#/components/schemas/DatabaseAccess' }
+    EnvMyAccess:
+      type: object
+      description: |
+        What the caller can do with an entry. For a server or a database it
+        follows from the tier, the entry's own level, its channels and the
+        caller's secrets (and grants, once the access module exists). For an
+        environment it is the most that any of its servers and databases
+        allows, or what the tier allows when it has none.
+      required: [state]
+      properties:
+        state:
+          type: string
+          enum: [allowed, needs_secret, no_channel, not_granted, forbidden]
+          description: |
+            `allowed` - the AI may use it through Rigdepot's tools, up to
+            `level`; `needs_secret` - the same once the caller sets
+            `missing_secrets`; `no_channel` - nothing connects the AI to it,
+            it is only described; `not_granted` - the caller has no grant
+            (every `staging` entry until the access module exists);
+            `forbidden` - the AI must never connect (every `prod` entry).
+        level: { type: string, enum: [read, write, exec], description: Present with `allowed` and `needs_secret`. }
+        missing_secrets: { type: array, description: 'With `needs_secret`, what to set.', items: { $ref: '#/components/schemas/SecretName' } }
+    EnvMapAccount:
+      type: object
+      description: A shared test account, by name only.
+      required: [name, user]
+      properties:
+        name: { type: string }
+        user: { type: string }
+    EnvMapEnv:
+      type: object
+      required: [code, name, scope, tier, urls, accounts, depends, rules, my_access]
+      properties:
+        code: { $ref: '#/components/schemas/ResourceCode' }
+        name: { type: string }
+        summary: { type: string }
+        scope: { $ref: '#/components/schemas/Scope' }
+        origin: { $ref: '#/components/schemas/Origin' }
+        tier: { $ref: '#/components/schemas/EnvTier' }
+        urls: { type: array, items: { $ref: '#/components/schemas/EnvUrl' } }
+        accounts: { type: array, items: { $ref: '#/components/schemas/EnvMapAccount' } }
+        depends: { type: array, items: { $ref: '#/components/schemas/EnvDependency' } }
+        rules: { type: array, items: { type: string } }
+        my_access: { $ref: '#/components/schemas/EnvMyAccess' }
+    EnvMapServerLogin:
+      type: object
+      description: How people sign in, without the key or password.
+      required: [method]
+      properties:
+        method: { $ref: '#/components/schemas/ServerLoginMethod' }
+        user: { type: string }
+    EnvMapServer:
+      type: object
+      required: [code, name, scope, env, tier, host, paths, my_access]
+      properties:
+        code: { $ref: '#/components/schemas/ResourceCode' }
+        name: { type: string }
+        summary: { type: string }
+        scope: { $ref: '#/components/schemas/Scope' }
+        origin: { $ref: '#/components/schemas/Origin' }
+        env: { $ref: '#/components/schemas/ResourceCode' }
+        tier: { $ref: '#/components/schemas/EnvTier' }
+        host: { type: string }
+        os: { $ref: '#/components/schemas/ServerOS' }
+        role: { type: string }
+        via: { $ref: '#/components/schemas/ResourceCode' }
+        login: { $ref: '#/components/schemas/EnvMapServerLogin' }
+        paths: { type: array, items: { $ref: '#/components/schemas/ServerPath' } }
+        access: { $ref: '#/components/schemas/ServerAccess' }
+        my_access: { $ref: '#/components/schemas/EnvMyAccess' }
+    EnvMapDatabaseAccount:
+      type: object
+      description: An account, by user name only.
+      required: [user, ai]
+      properties:
+        user: { type: string }
+        ai: { type: boolean, description: Whether the AI may use it. }
+    EnvMapDatabaseAccounts:
+      type: object
+      properties:
+        read: { $ref: '#/components/schemas/EnvMapDatabaseAccount' }
+        write: { $ref: '#/components/schemas/EnvMapDatabaseAccount' }
+    EnvMapDatabase:
+      type: object
+      required: [code, name, scope, env, tier, engine, notes, channels, my_access]
+      properties:
+        code: { $ref: '#/components/schemas/ResourceCode' }
+        name: { type: string }
+        summary: { type: string }
+        scope: { $ref: '#/components/schemas/Scope' }
+        origin: { $ref: '#/components/schemas/Origin' }
+        env: { $ref: '#/components/schemas/ResourceCode' }
+        tier: { $ref: '#/components/schemas/EnvTier' }
+        engine: { $ref: '#/components/schemas/DatabaseEngine' }
+        version: { type: string }
+        host: { type: string }
+        port: { type: integer, minimum: 1, maximum: 65535 }
+        database: { type: string }
+        via: { $ref: '#/components/schemas/ResourceCode' }
+        accounts: { $ref: '#/components/schemas/EnvMapDatabaseAccounts' }
+        notes: { type: array, items: { type: string } }
+        access: { $ref: '#/components/schemas/DatabaseAccess' }
+        channels: { type: array, description: 'The MCP servers visible to the caller that are this database''s channel (their `database`).', items: { $ref: '#/components/schemas/ResourceRef' } }
+        my_access: { $ref: '#/components/schemas/EnvMyAccess' }
+    EnvMap:
+      type: object
+      required: [envs, servers, databases]
+      properties:
+        envs: { type: array, items: { $ref: '#/components/schemas/EnvMapEnv' } }
+        servers: { type: array, items: { $ref: '#/components/schemas/EnvMapServer' } }
+        databases: { type: array, items: { $ref: '#/components/schemas/EnvMapDatabase' } }
     # --------------------------------------------------------------- sources
     Source:
       type: object
@@ -4615,6 +4886,137 @@ components:
         items: { type: array, items: { $ref: '#/components/schemas/CLIDownload' } }
 
   examples:
+    PutDraftEnv:
+      summary: An environment
+      value:
+        kind: env
+        meta: { name: Shop production, summary: 'The live shop. Its addresses stay out of Git, so it is registered here.', scope: shop, policy: recommended, stages: [ops] }
+        definition:
+          tier: prod
+          urls:
+            - { name: Admin console, url: 'https://admin.shop.example.com/' }
+          rules:
+            - Never connect to production. Write a change script for the change process instead.
+    PutDraftServer:
+      summary: A server
+      value:
+        kind: server
+        meta: { name: Shop test app server, summary: Runs shop-api and the shop-job scheduler., scope: shop, policy: recommended, stages: [test, ops], secrets: [SHOP_TEST_SSH_KEY] }
+        definition:
+          env: shop-test
+          host: app01.shop-test.example.com
+          os: linux
+          role: Application server (shop-api, shop-job)
+          via: shop-test-bastion
+          login: { method: ssh-key, user: deploy, key: '${secret:SHOP_TEST_SSH_KEY}' }
+          paths:
+            - { path: /var/log/shop/, note: 'Application logs, one file per day; app.log is today''s.' }
+          access: { level: read, allow: [tail, cat, grep, ls] }
+    PutDraftDatabase:
+      summary: A database
+      value:
+        kind: database
+        meta: { name: Shop test database, summary: 'Orders, products and users.', scope: shop, policy: recommended, stages: [develop, test], secrets: [SHOP_TEST_DB_RO, SHOP_TEST_DB_RW] }
+        definition:
+          env: shop-test
+          engine: mysql
+          version: '8.0'
+          host: mysql.shop-test.example.com
+          port: 3306
+          database: shop
+          via: shop-test-bastion
+          accounts:
+            read: { user: ai_ro, password: '${secret:SHOP_TEST_DB_RO}' }
+            write: { user: shop_app, password: '${secret:SHOP_TEST_DB_RW}', ai: false }
+          notes:
+            - 'orders is split by user_id into 16 tables: orders_00 to orders_15.'
+            - Amounts are integers in cents.
+          access: { level: read, max_rows: 200, timeout: 30s }
+    EnvMapShop:
+      summary: A shop member's map
+      value:
+        envs:
+          - code: shop-test
+            name: Shop test environment
+            summary: 'Integration tests; deployed from main every day at 02:00.'
+            scope: shop
+            origin: repo
+            tier: test
+            urls:
+              - { name: Admin console, url: 'https://shop-test.example.com/admin' }
+              - { name: API docs, url: 'https://shop-test.example.com/api/docs' }
+            accounts:
+              - { name: Operations admin, user: ops-admin }
+            depends:
+              - { env: pay-test, note: Orders pay through the payments test environment. }
+              - { name: SMS gateway sandbox, url: 'https://sms-sandbox.example.com', note: The verification code is always 000000. }
+            rules:
+              - Test data starts with e2e- and is cleaned up afterwards.
+              - 'Redeployed every day 02:00-02:10; errors in that window are not bugs.'
+            my_access: { state: allowed, level: read }
+          - code: shop-staging
+            name: Shop staging
+            summary: Same configuration as production.
+            scope: shop
+            origin: repo
+            tier: staging
+            urls: []
+            accounts: []
+            depends: []
+            rules: []
+            my_access: { state: not_granted }
+          - code: shop-prod
+            name: Shop production
+            scope: shop
+            origin: web
+            tier: prod
+            urls:
+              - { name: Admin console, url: 'https://admin.shop.example.com/' }
+            accounts: []
+            depends: []
+            rules:
+              - Never connect to production. Write a change script for the change process instead.
+            my_access: { state: forbidden }
+        servers:
+          - code: shop-test-app01
+            name: Shop test app server
+            summary: Runs shop-api and the shop-job scheduler.
+            scope: shop
+            origin: repo
+            env: shop-test
+            tier: test
+            host: app01.shop-test.example.com
+            os: linux
+            role: Application server (shop-api, shop-job)
+            via: shop-test-bastion
+            login: { method: ssh-key, user: deploy }
+            paths:
+              - { path: /var/log/shop/, note: 'Application logs, one file per day; app.log is today''s.' }
+            access: { level: read, allow: [tail, cat, grep, ls] }
+            my_access: { state: no_channel }
+        databases:
+          - code: shop-test-mysql
+            name: Shop test database
+            summary: 'Orders, products and users.'
+            scope: shop
+            origin: repo
+            env: shop-test
+            tier: test
+            engine: mysql
+            version: '8.0'
+            host: mysql.shop-test.example.com
+            port: 3306
+            database: shop
+            via: shop-test-bastion
+            accounts:
+              read: { user: ai_ro, ai: true }
+              write: { user: shop_app, ai: false }
+            notes:
+              - Amounts are integers in cents.
+            access: { level: read, max_rows: 200, timeout: 30s }
+            channels:
+              - { code: shop-db, kind: mcp, name: Shop test database (queries) }
+            my_access: { state: allowed, level: read }
     MeMember:
       summary: A member of one product
       value:
