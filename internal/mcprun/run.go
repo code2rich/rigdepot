@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/code2rich/rigdepot/ext/resource"
 	"github.com/code2rich/rigdepot/internal/brand"
 )
 
@@ -111,8 +112,20 @@ func (e *ExitError) Error() string {
 // with the tool's streams as its own; an HTTP one is bridged. When the secrets s needs are
 // missing, or cannot be read, Run serves a stand-in that answers with what is wrong instead,
 // until the tool closes the connection, and also says it on Stderr.
+//
+// Run passes every message through, so it cannot hide a tool: a server bound to an environment
+// of test or above (or of a tier not known) is not started at all, whoever asks, an entry a
+// sync wrote before such servers were left out or the AI in a shell. The stand-in then says
+// why (a *GuardedError) and where the tools the AI is given are: the single entry and
+// rgd mcp call, which filter them (Server.Hidden).
 func Run(ctx context.Context, s Server, o Options) error {
 	o = o.shared()
+	if s.GuardTier().AtLeast(resource.TierTest) {
+		text := o.explain(&GuardedError{Server: s})
+		fmt.Fprintln(o.Stderr, text)
+		s.Tools = nil // not even the names of the tools it would have
+		return serveStandIn(ctx, s, text, o)
+	}
 	secrets, err := o.secretsFor(s)
 	if err != nil {
 		text := o.explain(err)

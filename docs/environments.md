@@ -293,6 +293,7 @@ Where it lands, in each of the three tools:
 An MCP server bound to an environment of `test` or above is never connected to a tool natively. It is reached only through `rgd`, which filters its tools:
 
 - **Signed in to a server** (the default `mcp.mode`, `single-entry`): through the single entry, `rgd mcp serve`, the one MCP server `rigdepot` in each tool's configuration. The AI sees the tool as `shop-test-db__query` (in Claude Code, `mcp__rigdepot__shop-test-db__query`).
+- **Signed in, with `mcp.mode = direct`**: each MCP server gets an entry of its own that starts `rgd mcp run <code>`, which passes every message through and cannot filter. So a server bound to `test` gets no such entry and arrives as the on-demand skill described next, whose calls go through `rgd mcp call`. `rgd mcp run` itself does not start a server bound to `test` or above, whoever runs it (an entry an older sync wrote, or the AI in a shell): it answers that the tools are reached through `rgd mcp serve` or `rgd mcp call`.
 - **With `--repo` only** (no server): as an on-demand skill, `rgd-shop-test-db`, that tells the AI to run `rgd mcp call shop-test-db <tool> '<JSON>'` and lists only the tools it is given. The database's secret comes from the server, so until the person signs in and sets it, the call answers what is missing and how to set it.
 
 A server whose tools are all hidden, such as one bound to staging, is not delivered at all. MCP servers bound to `dev`, and servers not bound to any environment, are delivered as before.
@@ -356,7 +357,6 @@ Six rules look at environments and what refers to them: `envcreds`, `envref`, `e
 
 ## Known limitations
 
-- **`rgd mcp run` does not filter by tier yet.** It starts the server with the tool's own streams, so every tool of it reaches the AI. Signed in with `mcp.mode = direct` (set on the computer, or as the organisation's default), a sync writes one `rgd mcp run <code>` entry per MCP server, and a server bound to `test` then gives the AI its write tools too. Keep the default mode, `single-entry`, wherever environments are bound; servers bound to staging or production are still left out in every mode. Filtering in `rgd mcp run` comes with the next phase. The single entry (`rgd mcp serve`) and `rgd mcp call` filter.
 - **No access yet.** Staging and production give the AI no tool, and nothing grants access; shared credentials are recorded but not handed out. Both come with environment access in a later version.
 - **`prod_target` and `envtier` only know what they are shown.** `rgd check` and a repository import compare with the environments of the same repository; a production environment registered only on the web is compared with an uploaded or web-registered resource, not with a repository's skills. See [docs/checks.md](checks.md#limits).
 - **Windows is still a preview**, as in 0.1.0: some tests still fail on GitHub Actions' Windows runner, and nothing has been verified on a real Windows machine.

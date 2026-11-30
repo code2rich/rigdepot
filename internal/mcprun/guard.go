@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"github.com/code2rich/rigdepot/ext/resource"
+	"github.com/code2rich/rigdepot/internal/brand"
 )
 
 // Hidden is why the single entry and rgd mcp call do not give the AI a tool of a server bound to
@@ -96,6 +97,19 @@ func (e *HiddenError) Error() string {
 	}
 	return fmt.Sprintf("%s: its tool %q is not marked in the repository as one that takes a statement (statement:) or as one that writes (writes:), "+
 		"and a tool not marked is not given to the AI in a %s environment", where, e.Tool, s.GuardTier())
+}
+
+// GuardedError is a server rgd mcp run does not start: it is bound to an environment of test or
+// above, or of a tier not known, and Run, which passes every message through, cannot hide the
+// tools the AI is not given there.
+type GuardedError struct{ Server Server }
+
+func (e *GuardedError) Error() string {
+	s := e.Server
+	return fmt.Sprintf("the MCP server %s is bound to the environment %s (tier %s), and %s mcp run, which starts a server with all its tools, "+
+		"does not start it: the tools the AI is given in a %s environment are reached through the single entry (%s mcp serve) or %s mcp call; "+
+		"run %q in a terminal to have the AI tools reach it that way",
+		s.Code, s.Environment, s.GuardTier(), brand.CLI, s.GuardTier(), brand.CLI, brand.CLI, brand.CLI+" sync")
 }
 
 // hiddenError returns the *HiddenError for tool of s, or nil when the tool is given.

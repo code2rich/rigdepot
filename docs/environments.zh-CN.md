@@ -293,6 +293,7 @@ rgd-environments/
 绑定了 `test` 及以上环境的 MCP 从不原生接进工具，只经 `rgd`，由它过滤工具：
 
 - **登录了服务端**（默认的 `mcp.mode`，即 `single-entry`）：经单一入口 `rgd mcp serve`，也就是每个工具配置里那一个 MCP `rigdepot`。AI 看到的工具名是 `shop-test-db__query`（在 Claude Code 里是 `mcp__rigdepot__shop-test-db__query`）。
+- **登录了服务端，`mcp.mode = direct`**：每个 MCP 有自己的一条，启动 `rgd mcp run <标识>`；它原样转发每条消息，没法过滤。所以绑定 `test` 的 MCP 不写这一条，改以下面说的按需 Skill 下发，调用经 `rgd mcp call`。`rgd mcp run` 自己也不启动绑定 `test` 及以上的 MCP，不管是谁运行的（旧版同步写下的条目，或者 AI 在命令行里直接跑）：它回答工具要经 `rgd mcp serve` 或 `rgd mcp call` 用。
 - **只用 `--repo`**（没有服务端）：以按需 Skill `rgd-shop-test-db` 下发，让 AI 运行 `rgd mcp call shop-test-db <工具> '<JSON>'`，只列给 AI 的工具。库的口令来自服务端，本人登录并填好之前，调用会回答缺什么、怎么填。
 
 工具全被隐藏的 MCP（比如绑定预发的）根本不下发。绑定 `dev` 的 MCP、以及没绑定环境的 MCP，照原来的方式下发。
@@ -356,7 +357,6 @@ exit
 
 ## 已知限制
 
-- **`rgd mcp run` 还不按级别过滤。** 它用工具自己的输入输出直接启动 MCP，MCP 的工具全部到 AI 手里。登录了服务端、`mcp.mode = direct`（本机设的，或组织的默认值）时，同步给每个 MCP 写一条 `rgd mcp run <标识>`，绑定 `test` 的 MCP 这时连写工具也给了 AI。绑定了环境的地方请保持默认的 `single-entry`；绑定预发、生产的 MCP 在任何模式下都不下发。`rgd mcp run` 的过滤在下一阶段做。单一入口（`rgd mcp serve`）和 `rgd mcp call` 都过滤。
 - **还没有访问能力。** 预发、生产不给 AI 任何工具，也没有授权；共享凭据只记下来，不下发。两样都随后续版本的环境访问一起来。
 - **`prod_target`、`envtier` 只知道给它看的东西。** `rgd check` 和导入仓库时，只和同一仓库里的环境比；只在网页上登记的生产环境，只和上传或网页登记的资源比，不和仓库里的 Skill 比。见 [docs/checks.zh-CN.md](checks.zh-CN.md#限制)。
 - **Windows 仍是预览**，和 0.1.0 一样：GitHub Actions 的 Windows 上还有测试失败，也还没在真实的 Windows 电脑上验证过。

@@ -316,7 +316,7 @@ func (e *Engine) Plan(ctx context.Context, st *desired.State, opt Options) (*Pla
 			tp.held[code] = true
 		}
 		caps := t.a.Capabilities(t.det)
-		r := render(st.Resources, caps, e.renderOptions(), ev, proxies(caps, opt))
+		r := render(st.Resources, caps, e.renderOptions(), ev, filters(caps, opt))
 		r.artifacts, tp.info.BehindEntry = launch(r.artifacts, caps, opt)
 		ev.addMap(&r, caps)
 		tp.info.Degraded = r.degraded

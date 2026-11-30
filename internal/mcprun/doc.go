@@ -29,7 +29,8 @@
 // only the tools the repository marks with a statement and not with writes; staging and
 // production, none, until access to them can be granted. A tool that is not given is neither
 // listed nor called, and the AI is told why. Run, which starts the server with the tool's own
-// streams, does not filter.
+// streams, cannot filter: it does not start a server bound to test or above at all (a sync does
+// not write such an entry), and its stand-in says where the tools are.
 //
 // A secret that is missing is a clear error, not a server that fails to start: Run then serves
 // a stand-in that answers every tool call with what is missing and how to set it, and Serve

@@ -57,10 +57,10 @@ func (e *Engine) dataForAI() string {
 //
 // An environment, a server or a database (kind.Mapper, a kind without forms) is left out: it
 // reaches the tools in the environment map. A guarded MCP server (ev.guarded) is rendered with
-// RenderOptions.Hidden, is never delivered natively unless the command line proxies it (proxied:
-// the tool starts the command line's entry instead of the server), and is not delivered at all
-// when the AI is given none of its tools.
-func render(resources []desired.Resource, caps adapter.Capabilities, opt kind.RenderOptions, ev envs, proxied bool) rendered {
+// RenderOptions.Hidden, is never delivered natively unless the command line filters it (filtered:
+// the tool starts the single entry, which hides the tools the AI is not given, instead of the
+// server), and is not delivered at all when the AI is given none of its tools.
+func render(resources []desired.Resource, caps adapter.Capabilities, opt kind.RenderOptions, ev envs, filtered bool) rendered {
 	out := rendered{failed: map[string]error{}}
 	for _, r := range resources {
 		if r.Kind == nil {
@@ -87,9 +87,10 @@ func render(resources []desired.Resource, caps adapter.Capabilities, opt kind.Re
 			if errors.Is(err, kind.ErrNotApplicable) {
 				continue
 			}
-			if err == nil && guarded && !proxied && slices.ContainsFunc(arts, isServer) {
-				// Connected natively, the server would be outside the command line, which is
-				// where its tools are filtered.
+			if err == nil && guarded && !filtered && slices.ContainsFunc(arts, isServer) {
+				// Connected natively, or through rgd mcp run (which only starts it), the
+				// server would be outside the single entry, which is where its tools are
+				// filtered.
 				refused = true
 				continue
 			}
@@ -131,11 +132,13 @@ func isServer(a adapter.Artifact) bool {
 	return ok
 }
 
-// proxies reports whether the command line stands between the tool and the MCP servers it gets
-// (launch rewrites them): the tool starts "<cli> mcp run" or "<cli> mcp serve" instead of a
-// server.
-func proxies(caps adapter.Capabilities, opt Options) bool {
-	return (opt.MCPMode == adapter.MCPLauncher || opt.MCPMode == adapter.MCPSingleEntry) && caps.MCP.Stdio
+// filters reports whether the MCP servers a tool takes natively end up behind the single entry
+// (launch rewrites them into "<cli> mcp serve"), which gives the AI only the tools of a guarded
+// server it is allowed. "<cli> mcp run" (MCPLauncher) does not count: it starts one server with
+// the tool's own streams and filters nothing, so it refuses a guarded server, and a guarded
+// server goes the way it goes without the command line, as the skill of on-demand delivery.
+func filters(caps adapter.Capabilities, opt Options) bool {
+	return opt.MCPMode == adapter.MCPSingleEntry && caps.MCP.Stdio
 }
 
 // checkArtifacts refuses artifacts that do not belong to the resource they were rendered from:

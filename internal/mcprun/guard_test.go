@@ -243,3 +243,70 @@ func TestCallHidesToolsByTier(t *testing.T) {
 		t.Errorf("dev: %v", err)
 	}
 }
+
+// rgd mcp run passes every message through and cannot hide a tool, so it does not start a server
+// bound to test or above (or to an environment whose tier is not known), whoever runs it: an
+// entry a sync wrote before, or the AI in a shell. Nothing is started and no secret is read; the
+// stand-in offers none of the server's tools and every call says where the tools given are.
+// Bound to dev, or to nothing, it runs as before, the writing tool included.
+func TestRunRefusesAGuardedServer(t *testing.T) {
+	for _, tc := range []struct {
+		env  string
+		tier resource.Tier
+		says string
+	}{
+		{"shop-test", resource.TierTest, "tier test"},
+		{"shop-staging", resource.TierStaging, "tier staging"},
+		{"shop-prod", resource.TierProd, "tier prod"},
+		{"somewhere", "", "tier prod"}, // the tier is not known
+	} {
+		s := bound("shop-db", tc.env, tc.tier, testDBTools)
+		s.Env = map[string]Value{"PASSWORD": {Secret: "SHOP_DB"}, fakeEnv: {Literal: "1"}}
+		read := false
+		o, out, errOut := opts(session(
+			`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`,
+			callLine(2, "fail", `{}`),
+			callLine(3, "echo", `{"sql":"SELECT 1"}`),
+		), func(names []string) (map[string][]byte, error) {
+			read = true
+			return map[string][]byte{"SHOP_DB": []byte(marker)}, nil
+		})
+		if err := Run(context.Background(), s, o); err != nil {
+			t.Fatalf("%s: %v", tc.env, err)
+		}
+		got := answers(t, out.String())
+		if got["0"].Error != nil || !strings.Contains(string(got["0"].Result), "mcp serve") {
+			t.Errorf("%s: initialize: %s", tc.env, got["0"].Result)
+		}
+		if r := string(got["1"].Result); strings.Contains(r, `"fail"`) || strings.Contains(r, `"echo"`) || strings.Contains(r, `"env"`) {
+			t.Errorf("%s: the stand-in offers the server's tools: %s", tc.env, r)
+		}
+		for _, id := range []string{"2", "3"} {
+			v, isErr := text(t, got[id])
+			if !isErr {
+				t.Errorf("%s: call %s reached the server: %q", tc.env, id, v)
+			}
+			for _, want := range []string{"shop-db", tc.env, tc.says, "mcp run", "mcp serve", "mcp call", "sync"} {
+				if !strings.Contains(v, want) {
+					t.Errorf("%s: call %s: %q, want it to say %q", tc.env, id, v, want)
+				}
+			}
+		}
+		if read {
+			t.Errorf("%s: the secrets were read", tc.env)
+		}
+		if !strings.Contains(errOut.String(), "bound to the environment "+tc.env) {
+			t.Errorf("%s: stderr: %q", tc.env, errOut)
+		}
+	}
+
+	for _, s := range []Server{bound("shop-dev-db", "shop-dev", resource.TierDev, testDBTools), fakeStdio("notes", nil)} {
+		o, out, errOut := opts(session(callLine(1, "fail", `{}`)), secretsOf(nil))
+		if err := Run(context.Background(), s, o); err != nil {
+			t.Fatalf("%s: %v\n%s", s.Code, err, errOut)
+		}
+		if v, isErr := text(t, answers(t, out.String())["1"]); !isErr || v != "it failed" {
+			t.Errorf("%s: the writing tool is not passed on: %q", s.Code, v)
+		}
+	}
+}

@@ -18,6 +18,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/tailscale/hujson"
+
 	"github.com/code2rich/rigdepot/internal/brand"
 	"github.com/code2rich/rigdepot/internal/testenv"
 	"github.com/code2rich/rigdepot/test/internal/binary"
@@ -190,6 +192,8 @@ func TestEnvironmentMapReachesEveryTool(t *testing.T) {
 	}
 	w.noSecretIn("after the single entry ran")
 
+	w.checkDirectMode(started)
+
 	// Uninstall leaves the home as it was.
 	w.must(exitOK, "logout")
 	w.must(exitOK, "uninstall")
@@ -239,13 +243,112 @@ func importAndPublish(t *testing.T, srv *server, admin *browser, url string) {
 	}
 }
 
+// checkDirectMode is mcp.mode = direct, where every MCP server the tools take natively gets an
+// entry of its own that starts "rgd mcp run <code>", which filters nothing. The servers bound to
+// the shop's test and staging databases get no such entry: the test one arrives as the skill of
+// on-demand delivery, listing only its query tool, whose calls go through rgd mcp call; the
+// staging one not at all. Run by hand (the AI in a shell, or an entry an older sync wrote), rgd
+// mcp run starts neither, so their writing tools are out of the AI's reach either way. The
+// servers bound to nothing (Jira, GitLab) keep their rgd mcp run entries.
+func (w *world) checkDirectMode(started string) {
+	t := w.t
+	t.Helper()
+	w.must(exitOK, "config", "set", "mcp.mode", "direct")
+	w.must(exitOK, "sync", "--yes-global")
+	w.noSecretIn("after the sync in direct mode")
+
+	std, err := hujson.Standardize(w.read(".claude.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var claude struct {
+		MCPServers map[string]struct{ Args []string } `json:"mcpServers"`
+	}
+	if err := json.Unmarshal(std, &claude); err != nil {
+		t.Fatal(err)
+	}
+	var ours []string
+	for name, e := range claude.MCPServers {
+		if strings.HasPrefix(name, brand.Prefix) || name == brand.MCPEntry {
+			ours = append(ours, name+": "+strings.Join(e.Args, " "))
+		}
+	}
+	slices.Sort(ours)
+	if want := []string{brand.Prefix + "gitlab: mcp run gitlab", brand.Prefix + "jira: mcp run jira"}; !slices.Equal(ours, want) {
+		t.Errorf("Claude Code's entries in direct mode:\n  %s\nwant\n  %s", strings.Join(ours, "\n  "), strings.Join(want, "\n  "))
+	}
+	codex := string(w.read(".codex/config.toml"))
+	for _, code := range []string{"shop-test-db", "shop-staging-db"} {
+		if strings.Contains(codex, "[mcp_servers."+brand.Prefix+code+"]") {
+			t.Errorf("Codex starts %s natively:\n%s", code, codex)
+		}
+	}
+	if !strings.Contains(codex, `args = ["mcp", "run", "gitlab"]`) {
+		t.Errorf("Codex does not start GitLab through rgd mcp run:\n%s", codex)
+	}
+	for _, tool := range []string{"claude", "codex"} {
+		skill := string(w.read(skillDir(tool, "shop-test-db") + "/SKILL.md"))
+		if !strings.Contains(skill, "mcp call shop-test-db") || !strings.Contains(skill, "`query`") ||
+			strings.Contains(skill, "`execute`") || strings.Contains(skill, "`list_tables`") {
+			t.Errorf("%s: the test database's skill:\n%s", tool, skill)
+		}
+		if w.exists(skillDir(tool, "shop-staging-db")) {
+			t.Errorf("%s: the staging database was delivered", tool)
+		}
+	}
+
+	// rgd mcp run, whoever starts it, starts neither database's server.
+	before, _ := os.ReadFile(started)
+	for _, code := range []string{"shop-test-db", "shop-staging-db"} {
+		answers := w.mcpSession([]string{"mcp", "run", code},
+			`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`,
+			`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"execute","arguments":{"sql":"DELETE FROM orders"}}}`,
+			`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"query","arguments":{"sql":"SELECT 1"}}}`,
+		)
+		if l := string(answers[1]); strings.Contains(l, `"execute"`) || strings.Contains(l, `"query"`) || strings.Contains(l, `"list_tables"`) {
+			t.Errorf("rgd mcp run %s offers the server's tools: %s", code, l)
+		}
+		for _, id := range []int{2, 3} {
+			var res struct {
+				IsError bool `json:"isError"`
+			}
+			if json.Unmarshal(answers[id], &res) != nil || !res.IsError || !strings.Contains(string(answers[id]), "mcp serve") {
+				t.Errorf("rgd mcp run %s, call %d: %s", code, id, answers[id])
+			}
+		}
+	}
+	if after, _ := os.ReadFile(started); !bytes.Equal(before, after) {
+		t.Errorf("rgd mcp run started a database server: %q", after[len(before):])
+	}
+
+	// rgd mcp call, what the skill runs, gives the query and refuses the writing tool before
+	// starting anything.
+	if r := w.must(exitFailure, "mcp", "call", "shop-test-db", "execute", `{"sql":"DELETE FROM orders"}`); !strings.Contains(r.stderr, "writes") {
+		t.Errorf("rgd mcp call shop-test-db execute:\n%s", r.stderr)
+	}
+	if after, _ := os.ReadFile(started); !bytes.Equal(before, after) {
+		t.Errorf("rgd mcp call of the writing tool started the server: %q", after[len(before):])
+	}
+	if r := w.must(exitOK, "mcp", "call", "shop-test-db", "query", `{"sql":"SELECT 1"}`); !strings.Contains(r.stdout, "query ran") {
+		t.Errorf("rgd mcp call shop-test-db query:\n%s", r.stdout)
+	}
+	w.noSecretIn("after rgd mcp run and call in direct mode")
+}
+
 // serveMCP runs the single entry the tools start, rgd mcp serve, sends it requests after the
 // handshake and returns the result of each by its id.
 func (w *world) serveMCP(requests ...string) map[int]json.RawMessage {
 	w.t.Helper()
+	return w.mcpSession([]string{"mcp", "serve"}, requests...)
+}
+
+// mcpSession runs rgd with args as an AI tool starts an MCP server, sends it requests after the
+// handshake and returns the result of each by its id.
+func (w *world) mcpSession(args []string, requests ...string) map[int]json.RawMessage {
+	w.t.Helper()
 	in := `{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"e2e","version":"1"}}}` + "\n" +
 		`{"jsonrpc":"2.0","method":"notifications/initialized"}` + "\n" + strings.Join(requests, "\n") + "\n"
-	cmd := exec.Command(w.rgd, "mcp", "serve")
+	cmd := exec.Command(w.rgd, args...)
 	cmd.Env, cmd.Dir = w.env, w.home
 	// The input stays open until every answer is in: the single entry answers calls while
 	// others are still running, and ends when the tool closes its input.
@@ -277,11 +380,11 @@ func (w *world) serveMCP(requests ...string) map[int]json.RawMessage {
 	}
 	stdin.Close()
 	if err := cmd.Wait(); err != nil || len(answers) <= len(requests) {
-		w.t.Fatalf("rgd mcp serve: %v, %d answers\n%s\n%s", err, len(answers), stdout.String(), stderr.String())
+		w.t.Fatalf("rgd %s: %v, %d answers\n%s\n%s", strings.Join(args, " "), err, len(answers), stdout.String(), stderr.String())
 	}
 	for _, v := range envSecrets {
 		if strings.Contains(stdout.String(), v) || strings.Contains(stderr.String(), v) {
-			w.t.Errorf("rgd mcp serve showed a secret")
+			w.t.Errorf("rgd %s showed a secret", strings.Join(args, " "))
 		}
 	}
 	return answers

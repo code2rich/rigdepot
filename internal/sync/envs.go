@@ -26,11 +26,12 @@ import (
 //     no resource of the repository, so it has no version, and it is rewritten only when what it
 //     says changes. Without any entry there is no map, and one written before is undone.
 //   - The MCP servers bound to an environment of test or above (guarded): the AI gets their tools
-//     only through the command line, which filters them by the tier (mcprun.Server.Hidden). Such a
-//     server is never connected to a tool natively; where it would be (mcp.mode native-env, or a
-//     tool that cannot start the command line's entry), it is delivered as the skill of on-demand
-//     delivery instead, listing only the tools the AI is given. A server whose tools are all
-//     hidden is not delivered at all. Plan.Hidden lists what is hidden and why.
+//     only through the single entry or rgd mcp call, which filter them by the tier
+//     (mcprun.Server.Hidden). Such a server is never connected to a tool natively, nor through
+//     rgd mcp run, which filters nothing and refuses it; where it would be (mcp.mode native-env
+//     or direct, or a tool that cannot start the single entry), it is delivered as the skill of
+//     on-demand delivery instead, listing only the tools the AI is given. A server whose tools
+//     are all hidden is not delivered at all. Plan.Hidden lists what is hidden and why.
 
 // EnvMap is the environment map of a plan.
 type EnvMap struct {

@@ -509,6 +509,63 @@ func TestGuardedServersBehindTheSingleEntry(t *testing.T) {
 	}
 }
 
+// In direct mode (mcp.mode = direct) every server's entry starts "rgd mcp run <code>", which
+// passes every message through and filters nothing. So a server bound to test or above gets no
+// entry: a test one arrives as the skill, listing only the tools the AI is given (its calls go
+// through rgd mcp call, which filters), staging and production arrive not at all. Bound to dev,
+// or to nothing, a server keeps its rgd mcp run entry. An entry written while the environment
+// was dev goes once it is test.
+func TestGuardedServersInDirectMode(t *testing.T) {
+	w := newWorld(t)
+	const launcher = "/opt/example/bin/" + brand.CLI
+	direct := Options{MCPMode: adapter.MCPLauncher, Launcher: launcher}
+	yes := ConsentInput{YesGlobal: true}
+	r := newRepo().env("shop-dev", resource.TierDev).env("shop-test", resource.TierDev).env("shop-staging", resource.TierStaging).
+		bound("dev-db", "env=shop-dev", "tool=execute:writes").
+		bound("test-db", "env=shop-test", "tool=query:statement", "tool=list", "tool=execute:writes").
+		bound("stage-db", "env=shop-staging", "tool=query:statement").
+		bound("lost-db", "env=nowhere", "tool=query:statement").
+		bound("notes", "tool=search")
+	runs := func(code string) bool {
+		e, ok := w.servers()[brand.Prefix+code]
+		return ok && e["command"] == launcher && slices.Equal(anyStrings(e["args"]), []string{"mcp", "run", code})
+	}
+	w.run(r.envState(t), direct, yes)
+	if !runs("test-db") {
+		t.Fatalf("bound to dev, the server is started through rgd mcp run: %v", w.servers())
+	}
+
+	r.env("shop-test", resource.TierTest)
+	p, _ := w.run(r.envState(t), direct, yes)
+	got := w.servers()
+	if !runs("dev-db") || !runs("notes") || len(got) != 2 {
+		t.Errorf("entries: %v; want rgd mcp run for dev-db and notes only", got)
+	}
+	skill := w.read("~/.fakecode/skills/" + brand.Prefix + "test-db/SKILL.md")
+	if !strings.Contains(skill, "- query\n") || strings.Contains(skill, "list") || strings.Contains(skill, "execute") {
+		t.Errorf("the test database's skill lists other tools than the ones the AI is given:\n%s", skill)
+	}
+	for _, code := range []string{"dev-db", "notes", "stage-db", "lost-db"} {
+		if w.exists("~/.fakecode/skills/" + brand.Prefix + code) {
+			t.Errorf("%s was delivered as a skill", code)
+		}
+	}
+	tl := toolOf(t, p, "fakecode")
+	if !slices.Equal(tl.Degraded, []Degraded{{Resource: resource.Ref{Kind: resource.KindMCP, Code: "test-db"}, Note: NoteEnvOnDemand}}) {
+		t.Errorf("degraded: %+v", tl.Degraded)
+	}
+	if len(tl.BehindEntry) != 0 || len(tl.Skips) != 0 || len(tl.Held) != 0 {
+		t.Errorf("behind the entry %v, skips %+v, held %v", tl.BehindEntry, tl.Skips, tl.Held)
+	}
+	var hidden []string
+	for _, h := range p.Hidden {
+		hidden = append(hidden, h.Resource.Code+"/"+h.Tool+" "+string(h.Reason))
+	}
+	if want := []string{"lost-db/ tier", "stage-db/ tier", "test-db/list unmarked", "test-db/execute writes"}; !slices.Equal(hidden, want) {
+		t.Errorf("hidden %v, want %v", hidden, want)
+	}
+}
+
 // A revert of the map, or of the single entry, says which of the two virtual resources it is,
 // although they share a name.
 func TestRevertsOfTheVirtualResources(t *testing.T) {
