@@ -91,6 +91,49 @@ type envs struct {
 // environments renders the environment map of st and finds the guarded MCP servers.
 func (e *Engine) environments(st *desired.State, opt Options) envs {
 	out := envs{guarded: map[string]mcprun.Server{}}
+	for _, r := range st.Resources {
+		c, ok := r.Spec.(kind.Connector)
+		if !ok {
+			continue
+		}
+		if srv, guarded := guardOf(r.Ref.Code, c.Connection(), st); guarded {
+			out.guarded[r.Ref.Code] = srv
+			out.hidden = append(out.hidden, hiddenOf(r.Ref, srv)...)
+		}
+	}
+	entries, err := MapEntries(st)
+	if err != nil {
+		out.info = &EnvMap{Err: err}
+		return out
+	}
+	if len(entries) == 0 {
+		return out
+	}
+	out.info = &EnvMap{}
+	dir, err := envmap.Render(entries, cmp.Or(st.Locale, opt.Locale), e.renderOptions())
+	if err == nil {
+		out.info.Tiers, err = countTiers(entries)
+	}
+	switch {
+	case errors.Is(err, envmap.ErrEmpty):
+		out.info = nil
+	case err != nil:
+		out.info.Err = err
+	default:
+		out.dir = &dir
+	}
+	return out
+}
+
+// MapEntries returns the entries of the environment map of st, as a sync renders it: every
+// delivered environment, server and database, a server's and a database's tier from st.Tier,
+// and a database's channels, the delivered MCP servers bound to it (database:) that give the AI
+// at least one tool, with the secrets they need that st.Unset says are not set. rgd env lists
+// the same entries, so it never says more or other than the map.
+//
+// The error is not nil when an environment, a server or a database of st could not be read:
+// what the map should say is not known then. The entries of what could be read come with it.
+func MapEntries(st *desired.State) ([]envmap.Entry, error) {
 	channels := map[string][]string{} // database → the codes of the servers that reach it
 	needs := map[string][]string{}    // database → the secrets those servers need
 	for _, r := range st.Resources {
@@ -100,10 +143,6 @@ func (e *Engine) environments(st *desired.State, opt Options) envs {
 		}
 		conn := c.Connection()
 		srv, guarded := guardOf(r.Ref.Code, conn, st)
-		if guarded {
-			out.guarded[r.Ref.Code] = srv
-			out.hidden = append(out.hidden, hiddenOf(r.Ref, srv)...)
-		}
 		if conn.Database == "" || (guarded && srv.HidesAll()) {
 			continue // not a channel the AI can use
 		}
@@ -140,27 +179,10 @@ func (e *Engine) environments(st *desired.State, opt Options) envs {
 	}
 	for _, f := range st.Failed {
 		if f.Ref.Kind == resource.KindEnv || f.Ref.Kind == resource.KindServer || f.Ref.Kind == resource.KindDatabase {
-			out.info = &EnvMap{Err: fmt.Errorf("%s could not be read", f.Ref)}
-			return out
+			return entries, fmt.Errorf("%s could not be read", f.Ref)
 		}
 	}
-	if len(entries) == 0 {
-		return out
-	}
-	out.info = &EnvMap{}
-	dir, err := envmap.Render(entries, cmp.Or(st.Locale, opt.Locale), e.renderOptions())
-	if err == nil {
-		out.info.Tiers, err = countTiers(entries)
-	}
-	switch {
-	case errors.Is(err, envmap.ErrEmpty):
-		out.info = nil
-	case err != nil:
-		out.info.Err = err
-	default:
-		out.dir = &dir
-	}
-	return out
+	return entries, nil
 }
 
 // guardOf returns the server as the single entry guards it, and whether it is guarded at all:

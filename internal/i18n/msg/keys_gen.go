@@ -461,6 +461,144 @@ const (
 	EnableShort = "enable.short"
 	// EnableSyncHint (cli.json): Run "{{command}}" to install it.
 	EnableSyncHint = "enable.sync_hint"
+	// EnvAccessDatabaseRead (cli.json): the AI can query it (read-only)
+	EnvAccessDatabaseRead = "env.access.database.read"
+	// EnvAccessDatabaseWrite (cli.json): the AI can query and change data (you confirm each write)
+	EnvAccessDatabaseWrite = "env.access.database.write"
+	// EnvAccessForbidden (cli.json): the AI must never connect
+	EnvAccessForbidden = "env.access.forbidden"
+	// EnvAccessNeedsSecret (cli.json): {{access}}, once you set {{secrets}}
+	EnvAccessNeedsSecret = "env.access.needs_secret"
+	// EnvAccessNoChannel (cli.json): described only; nothing connects the AI to it
+	EnvAccessNoChannel = "env.access.no_channel"
+	// EnvAccessNotGranted (cli.json): not open to the AI for now
+	EnvAccessNotGranted = "env.access.not_granted"
+	// EnvAccessServerExec (cli.json): the AI can run commands (you confirm each one)
+	EnvAccessServerExec = "env.access.server.exec"
+	// EnvAccessServerRead (cli.json): the AI can run read-only commands, such as reading logs
+	EnvAccessServerRead = "env.access.server.read"
+	// EnvAccountNoAi (cli.json): {{user}} (not for the AI)
+	EnvAccountNoAi = "env.account_no_ai"
+	// EnvAllow (cli.json): allows {{commands}}
+	EnvAllow = "env.allow"
+	// EnvBadTier (cli.json): "{{value}}" is not a tier; use one of {{tiers}}.
+	EnvBadTier = "env.bad_tier"
+	// EnvFailed (cli.json): {{resource}} ({{path}}) cannot be read and is left out; "rgd check" sa…
+	EnvFailed = "env.failed"
+	// EnvFieldAccess (cli.json): Access
+	EnvFieldAccess = "env.field.access"
+	// EnvFieldAccounts (cli.json): Shared accounts
+	EnvFieldAccounts = "env.field.accounts"
+	// EnvFieldChannels (cli.json): Channels (MCP)
+	EnvFieldChannels = "env.field.channels"
+	// EnvFieldDatabase (cli.json): Database
+	EnvFieldDatabase = "env.field.database"
+	// EnvFieldDatabases (cli.json): Databases
+	EnvFieldDatabases = "env.field.databases"
+	// EnvFieldDepends (cli.json): Depends on
+	EnvFieldDepends = "env.field.depends"
+	// EnvFieldEngine (cli.json): Engine
+	EnvFieldEngine = "env.field.engine"
+	// EnvFieldEnv (cli.json): Environment
+	EnvFieldEnv = "env.field.env"
+	// EnvFieldHost (cli.json): Host
+	EnvFieldHost = "env.field.host"
+	// EnvFieldKind (cli.json): Kind
+	EnvFieldKind = "env.field.kind"
+	// EnvFieldLevel (cli.json): Level
+	EnvFieldLevel = "env.field.level"
+	// EnvFieldLogin (cli.json): Sign-in
+	EnvFieldLogin = "env.field.login"
+	// EnvFieldNotes (cli.json): Notes
+	EnvFieldNotes = "env.field.notes"
+	// EnvFieldOs (cli.json): System
+	EnvFieldOs = "env.field.os"
+	// EnvFieldPaths (cli.json): Directories
+	EnvFieldPaths = "env.field.paths"
+	// EnvFieldReadAccount (cli.json): Read account
+	EnvFieldReadAccount = "env.field.read_account"
+	// EnvFieldRole (cli.json): Role
+	EnvFieldRole = "env.field.role"
+	// EnvFieldRules (cli.json): Rules
+	EnvFieldRules = "env.field.rules"
+	// EnvFieldScope (cli.json): Scope
+	EnvFieldScope = "env.field.scope"
+	// EnvFieldServers (cli.json): Servers
+	EnvFieldServers = "env.field.servers"
+	// EnvFieldTier (cli.json): Tier
+	EnvFieldTier = "env.field.tier"
+	// EnvFieldUrls (cli.json): Addresses
+	EnvFieldUrls = "env.field.urls"
+	// EnvFieldVia (cli.json): Through
+	EnvFieldVia = "env.field.via"
+	// EnvFieldWriteAccount (cli.json): Write account
+	EnvFieldWriteAccount = "env.field.write_account"
+	// EnvFromRepoNote (cli.json): Worked out from the repository the way a sync writes the environment m…
+	EnvFromRepoNote = "env.from_repo_note"
+	// EnvInTier (cli.json): {{env}} ({{tier}})
+	EnvInTier = "env.in_tier"
+	// EnvKindDatabase (cli.json): database
+	EnvKindDatabase = "env.kind.database"
+	// EnvKindEnv (cli.json): environment
+	EnvKindEnv = "env.kind.env"
+	// EnvKindServer (cli.json): server
+	EnvKindServer = "env.kind.server"
+	// EnvListDatabases (cli.json): {{count}} databases
+	EnvListDatabases = "env.list.databases"
+	// EnvListEmpty (cli.json): Your environment map is empty: none of your resources is an environmen…
+	EnvListEmpty = "env.list.empty"
+	// EnvListEmptyTier (cli.json): Your environment map has nothing in the {{tier}} tier.
+	EnvListEmptyTier = "env.list.empty_tier"
+	// EnvListEnvs (cli.json): {{count}} environments
+	EnvListEnvs = "env.list.envs"
+	// EnvListHint (cli.json): Details of one: "{{command}}".
+	EnvListHint = "env.list.hint"
+	// EnvListServers (cli.json): {{count}} servers
+	EnvListServers = "env.list.servers"
+	// EnvListShort (cli.json): List the environments, servers and databases you get, by tier
+	EnvListShort = "env.list.short"
+	// EnvListSeparator (cli.json): ;
+	EnvListSeparator = "env.list_separator"
+	// EnvLoginNone (cli.json): none
+	EnvLoginNone = "env.login.none"
+	// EnvLoginPassword (cli.json): password
+	EnvLoginPassword = "env.login.password"
+	// EnvLoginSshCert (cli.json): SSH certificate
+	EnvLoginSshCert = "env.login.ssh_cert"
+	// EnvLoginSshKey (cli.json): SSH key
+	EnvLoginSshKey = "env.login.ssh_key"
+	// EnvMaxRows (cli.json): at most {{rows}} rows
+	EnvMaxRows = "env.max_rows"
+	// EnvNoSuch (cli.json): Your environment map holds no environment, server or database {{resour…
+	EnvNoSuch = "env.no_such"
+	// EnvNoSuchHint (cli.json): "{{command}}" lists what it holds.
+	EnvNoSuchHint = "env.no_such_hint"
+	// EnvNoWayIn (cli.json): The AI must not connect to it, so how to connect is not shown.
+	EnvNoWayIn = "env.no_way_in"
+	// EnvNotInMap (cli.json): (not in your map itself)
+	EnvNotInMap = "env.not_in_map"
+	// EnvOtherProduct (cli.json): {{resource}} belongs to the product {{product}}, which you did not cho…
+	EnvOtherProduct = "env.other_product"
+	// EnvOtherProducts (cli.json): The repository has environments of products you did not choose ({{prod…
+	EnvOtherProducts = "env.other_products"
+	// EnvServerFailed (cli.json): {{address}} did not give the environment map: {{detail}}
+	EnvServerFailed = "env.server_failed"
+	// EnvServerTooOld (cli.json): The server may be older than the environment map (0.2). --repo <addres…
+	EnvServerTooOld = "env.server_too_old"
+	// EnvServerUnreachable (cli.json): {{address}} cannot be reached: {{detail}}
+	EnvServerUnreachable = "env.server_unreachable"
+	// EnvSetSecretHint (cli.json): Set a missing secret with "{{command}}".
+	EnvSetSecretHint = "env.set_secret_hint"
+	// EnvShort (cli.json): Show your environment map: environments, servers, databases and what t…
+	EnvShort = "env.short"
+	// EnvShowShort (cli.json): Show one environment, server or database
+	EnvShowShort = "env.show.short"
+	// EnvSourceRepo (cli.json): From the repository {{url}}
+	EnvSourceRepo = "env.source.repo"
+	// EnvSourceServer (cli.json): From {{address}}
+	EnvSourceServer = "env.source.server"
+	// EnvTimeout (cli.json): {{timeout}} per query
+	EnvTimeout = "env.timeout"
 	// EnvmapAccessDatabaseRead (envmap.json): Query the database (read-only)
 	EnvmapAccessDatabaseRead = "envmap.access.database.read"
 	// EnvmapAccessDatabaseReadNeedsSecret (envmap.json): Query the database (read-only) once the person sets {{secrets}}
@@ -671,6 +809,8 @@ const (
 	FlagDiff = "flag.diff"
 	// FlagDir (cli.json): Directory inside the resource repository that holds the resources
 	FlagDir = "flag.dir"
+	// FlagEnvTier (cli.json): Only this tier ({{tiers}})
+	FlagEnvTier = "flag.env_tier"
 	// FlagExitCode (cli.json): With --plan: exit with 5 when there is something to change
 	FlagExitCode = "flag.exit_code"
 	// FlagFeedbackAi (cli.json): An AI tool drafted it and you read and confirmed it before sending
