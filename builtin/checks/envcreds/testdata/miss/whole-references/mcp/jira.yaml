@@ -1,0 +1,8 @@
+meta:
+  name: Jira
+  summary: 读写需求、任务和缺陷
+server:
+  type: http
+  url: https://jira.example.com/mcp
+  headers:
+    Authorization: "Bearer ${secret:JIRA_API_TOKEN}"

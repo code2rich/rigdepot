@@ -1,0 +1,11 @@
+meta:
+  name: Jira
+  summary: 读写需求、任务和缺陷
+server:
+  type: http
+  url: https://jira.example.com/mcp
+  env:
+    JIRA_PASSWORD: changeme
+  headers:
+    # 令牌和名字像口令的设置是 secrets 规则管的，没绑定环境的 MCP 这条规则不重复报
+    Authorization: "Bearer ghp_EXAMPLE0example0EXAMPLE0example0EXAM"

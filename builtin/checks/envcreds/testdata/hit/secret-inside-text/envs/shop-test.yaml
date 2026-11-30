@@ -1,0 +1,7 @@
+meta:
+  name: 商城测试环境
+tier: test
+accounts:
+  - name: 运营管理员
+    user: ops-admin
+    password: "pw-${secret:SHOP_TEST_OPS_PASSWORD}"

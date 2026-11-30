@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Rigdepot Authors
+
+meta:
+  name: 商城测试库（查询）
+  summary: 让 AI 只读地查商城测试库
+
+server:
+  type: stdio
+  command: npx
+  args: ["-y", "@example/mysql-mcp@2.1.0", "--read-only"]
+  env:
+    # 错：口令写进了连接串。地址里不写口令，口令单独一个设置，
+    # 整个值写成引用：MYSQL_PASSWORD: "${secret:SHOP_TEST_DB_RO}"
+    DATABASE_URL: "mysql://ai_ro:Sh0pTest2026@mysql.shop-test.example.com:3306/shop"

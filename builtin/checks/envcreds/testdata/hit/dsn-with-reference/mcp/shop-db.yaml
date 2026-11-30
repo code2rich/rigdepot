@@ -1,0 +1,8 @@
+meta:
+  name: 商城测试库（查询）
+server:
+  type: stdio
+  command: npx
+  args: ["-y", "@example/mysql-mcp@2.1.0"]
+  env:
+    DATABASE_URL: "mysql://ai_ro:${secret:SHOP_TEST_DB_RO}@mysql.shop-test.example.com:3306/shop"

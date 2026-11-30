@@ -1,0 +1,18 @@
+meta:
+  name: 商城测试环境
+tier: test
+urls:
+  - { name: 运营后台, url: https://shop-test.example.com/admin }
+  - { name: 代码仓库, url: "ssh://git@git.example.com:2222/shop/shop.git" }
+accounts:
+  - name: 运营管理员
+    user: ops-admin
+    password: "${secret:SHOP_TEST_OPS_PASSWORD}"
+  - name: 访客
+    user: guest
+    password: ""
+depends:
+  - { name: 短信网关沙箱, url: "https://sms-sandbox.example.com/@status", note: 验证码固定 000000 }
+rules:
+  - 口令找维护人要，password 不要写进对话
+  - 拉代码用 git@git.example.com:shop/shop.git

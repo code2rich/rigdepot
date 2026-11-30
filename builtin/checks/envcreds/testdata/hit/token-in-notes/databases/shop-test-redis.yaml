@@ -1,0 +1,6 @@
+meta:
+  name: 商城测试缓存
+env: shop-test
+engine: redis
+notes:
+  - 发布脚本里用的令牌是 ghp_EXAMPLE0example0EXAMPLE0example0EXAM

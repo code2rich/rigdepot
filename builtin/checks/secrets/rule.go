@@ -10,6 +10,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/code2rich/rigdepot/builtin/checks/internal/credshape"
 	"github.com/code2rich/rigdepot/builtin/checks/internal/textlines"
 	"github.com/code2rich/rigdepot/ext/check"
 )
@@ -26,25 +27,6 @@ func (rule) Severity() check.Severity { return check.MustFix }
 
 // Applies to every kind: a credential does not belong in any of them.
 func (rule) Applies(string) bool { return true }
-
-// format is a credential with a recognisable shape. prefix is the fixed, public part of the shape;
-// it is the only part of a match a finding may show.
-type format struct {
-	kind   string
-	prefix string
-	re     *regexp.Regexp
-}
-
-var formats = []format{
-	{"private_key", "-----BEGIN", regexp.MustCompile(`-----BEGIN ((RSA|DSA|EC|OPENSSH|PGP|ENCRYPTED) )?PRIVATE KEY( BLOCK)?-----`)},
-	{"aws_access_key", "AKIA", regexp.MustCompile(`\b(AKIA|ASIA)[0-9A-Z]{16}\b`)},
-	{"github_token", "gh*_", regexp.MustCompile(`\b(ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36}\b|\bgithub_pat_[A-Za-z0-9_]{60,}`)},
-	{"gitlab_token", "glpat-", regexp.MustCompile(`\bglpat-[A-Za-z0-9_-]{20,}`)},
-	{"slack_token", "xox*-", regexp.MustCompile(`\bxox[abprs]-[A-Za-z0-9-]{10,}`)},
-	{"api_key", "sk-", regexp.MustCompile(`\bsk-(ant-|proj-)?[A-Za-z0-9_-]{20,}`)},
-	{"google_api_key", "AIza", regexp.MustCompile(`\bAIza[0-9A-Za-z_-]{35}\b`)},
-	{"jwt", "eyJ", regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}`)},
-}
 
 // assignment is a setting whose name ends in a word that says its value is a credential:
 // PASSWORD=, db_password:, "api_key": and the like. The value is the second group.
@@ -78,11 +60,9 @@ func (rule) Check(_ context.Context, in check.Input) ([]check.Finding, error) {
 	}
 	err := textlines.Each(in.Files, func(file string, line int, text string) {
 		var taken [][2]int // spans already reported on this line
-		for _, f := range formats {
-			for _, m := range f.re.FindAllStringIndex(text, -1) {
-				taken = append(taken, [2]int{m[0], m[1]})
-				add(file, line, "token_like", map[string]any{"kind": f.kind, "masked": f.prefix + "…", "length": m[1] - m[0]})
-			}
+		for _, m := range credshape.Find(text) {
+			taken = append(taken, [2]int{m.Start, m.End})
+			add(file, line, "token_like", map[string]any{"kind": m.Kind, "masked": m.Prefix + "…", "length": m.End - m.Start})
 		}
 		for _, m := range assignment.FindAllStringSubmatchIndex(text, -1) {
 			if m[0] > 0 && strings.ContainsRune("{$:", rune(text[m[0]-1])) {

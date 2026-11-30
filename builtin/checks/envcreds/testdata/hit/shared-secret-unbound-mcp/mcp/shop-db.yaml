@@ -1,0 +1,7 @@
+meta:
+  name: 商城测试库（查询）
+server:
+  type: stdio
+  command: npx
+  env:
+    MYSQL_PASSWORD: "${secret:SHOP_TEST_DB_RO}"

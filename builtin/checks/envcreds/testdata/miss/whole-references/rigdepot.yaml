@@ -1,0 +1,7 @@
+schema: 1
+secrets:
+  SHOP_TEST_DB_RO:
+    label: 商城测试库只读口令
+    shared: true
+  JIRA_API_TOKEN:
+    label: 你自己的 Jira 令牌
