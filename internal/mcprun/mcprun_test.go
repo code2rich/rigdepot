@@ -533,3 +533,36 @@ func TestGuardTier(t *testing.T) {
 		}
 	}
 }
+
+// A kind leaves the tier empty; Keep writes the one the state knows for the environment, so that
+// a server is never written with its environment but without its tier when the tier is known.
+// One the state does not know stays empty, and GuardTier takes it for production.
+func TestKeepFillsTheTierFromTheEnvironment(t *testing.T) {
+	data, err := home.At(filepath.Join(t.TempDir(), "data"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	bound := func(code, env string) desired.Resource {
+		return desired.Resource{Ref: resource.Ref{Kind: "mcp", Code: code}, Meta: resource.Meta{Name: code},
+			Spec: connSpec{kind.Connection{Transport: "stdio", Command: "npx", Environment: env}}}
+	}
+	st := &desired.State{
+		Resources: []desired.Resource{bound("dev-db", "shop-dev"), bound("stage-db", "shop-staging"), bound("lost-db", "nowhere")},
+		Tiers:     map[string]resource.Tier{"shop-dev": resource.TierDev, "shop-staging": resource.TierStaging},
+	}
+	if _, err := Keep(data, st); err != nil {
+		t.Fatal(err)
+	}
+	for code, want := range map[string]resource.Tier{"dev-db": resource.TierDev, "stage-db": resource.TierStaging, "lost-db": resource.TierProd} {
+		s, err := Load(data, code)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if s.GuardTier() != want {
+			t.Errorf("%s: written with tier %q, guarded as %q; want %q", code, s.Tier, s.GuardTier(), want)
+		}
+	}
+	if s, _ := Load(data, "lost-db"); s.Tier != "" || s.Environment != "nowhere" {
+		t.Errorf("an environment the state does not know: %+v", s)
+	}
+}

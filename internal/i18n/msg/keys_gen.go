@@ -993,8 +993,32 @@ const (
 	NotifyResourceRolledBackTitle = "notify.resource_rolled_back.title"
 	// PlanDetected (cli.json): Detected AI tools: {{tools}}
 	PlanDetected = "plan.detected"
+	// PlanEnvHiddenNoneListed (cli.json): {{tier}} environment {{env}}: the repository lists none of its tools, …
+	PlanEnvHiddenNoneListed = "plan.env.hidden.none_listed"
+	// PlanEnvHiddenTier (cli.json): {{tier}} environment {{env}}: none of its tools is given to the AI unt…
+	PlanEnvHiddenTier = "plan.env.hidden.tier"
+	// PlanEnvHiddenUnmarked (cli.json): {{tier}} environment {{env}}: not marked with statement: or writes:, s…
+	PlanEnvHiddenUnmarked = "plan.env.hidden.unmarked"
+	// PlanEnvHiddenWrites (cli.json): {{tier}} environment {{env}}: it writes, and a tool that writes is not…
+	PlanEnvHiddenWrites = "plan.env.hidden.writes"
+	// PlanEnvMap (cli.json): environment map · {{count}} environments ({{tiers}})
+	PlanEnvMap = "plan.env.map"
+	// PlanEnvMapFailed (cli.json): The environment map is not written this time ({{detail}}); what was wr…
+	PlanEnvMapFailed = "plan.env.map_failed"
+	// PlanEnvTierDev (cli.json): dev
+	PlanEnvTierDev = "plan.env.tier.dev"
+	// PlanEnvTierProd (cli.json): production
+	PlanEnvTierProd = "plan.env.tier.prod"
+	// PlanEnvTierStaging (cli.json): staging
+	PlanEnvTierStaging = "plan.env.tier.staging"
+	// PlanEnvTierTest (cli.json): test
+	PlanEnvTierTest = "plan.env.tier.test"
+	// PlanEnvTierUnknown (cli.json): tier unknown
+	PlanEnvTierUnknown = "plan.env.tier.unknown"
 	// PlanGroupAttention (cli.json): Left alone: needs you
 	PlanGroupAttention = "plan.group.attention"
+	// PlanGroupEnv (cli.json): Environments
+	PlanGroupEnv = "plan.group.env"
 	// PlanGroupGlobal (cli.json): Needs your consent: changing global configuration (the original files …
 	PlanGroupGlobal = "plan.group.global"
 	// PlanGroupGlobalAgreed (cli.json): Changing global configuration you agreed to before (the original files…
@@ -1275,6 +1299,8 @@ const (
 	SyncDeferredSkipped = "sync.deferred_skipped"
 	// SyncDone (cli.json): Done: {{count}} places changed · the manifest is {{manifest}}
 	SyncDone = "sync.done"
+	// SyncEnvOnDemand (cli.json): Bound to a test environment: reached only through {{cli}}, as a skill …
+	SyncEnvOnDemand = "sync.env_on_demand"
 	// SyncExitCodeNeedsPlan (cli.json): --exit-code goes with --plan.
 	SyncExitCodeNeedsPlan = "sync.exit_code_needs_plan"
 	// SyncGroupDeferred (cli.json): Waiting for your consent: not changed

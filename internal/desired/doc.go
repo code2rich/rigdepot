@@ -41,6 +41,14 @@
 // used instead (ServerState.Cached) and the caller removes nothing: what the server would say
 // now is unknown. A resource whose bundle cannot be had, unpacked or parsed is Failed.
 //
+// # Environments
+//
+// A State also carries what the environment map and the guarding of MCP servers need beyond the
+// delivered resources: the tier of every environment the source holds (State.Tiers; from a
+// repository also those not delivered to this person, so that a server bound to one is still
+// guarded by its tier), the language of the source (State.Locale, rigdepot.yaml's locale) and,
+// from the server, the personal secrets the person has not set (State.Unset).
+//
 // The server also says which tools nobody writes to and which command-line versions it accepts
 // (Org): a program older than the minimum gets ErrTooOld, even from a kept state.
 package desired

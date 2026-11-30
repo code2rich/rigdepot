@@ -257,6 +257,14 @@ func fromDoc(ctx context.Context, s Server, o ServerOptions, doc apiclient.Desir
 	}}
 	for _, sec := range doc.Secrets {
 		st.Org.Secrets = append(st.Org.Secrets, Secret{Name: sec.Name, Configured: sec.Configured})
+		if !sec.Configured {
+			st.Unset = append(st.Unset, sec.Name)
+		}
+	}
+	slices.Sort(st.Unset)
+	st.Unset = slices.Compact(st.Unset)
+	if st.Unset == nil {
+		st.Unset = []string{} // the server told: nothing is missing
 	}
 	kinds := map[string]kind.Kind{}
 	var all []kind.Kind
@@ -297,6 +305,7 @@ func fromDoc(ctx context.Context, s Server, o ServerOptions, doc apiclient.Desir
 			fail("parse", err.Error())
 			continue
 		}
+		st.Tiers = tiers(st.Tiers, ref, spec)
 		res := Resource{Ref: ref, Meta: metaOf(r.Meta), Digest: resource.Digest(r.Digest), Kind: k, Spec: spec, Reason: string(r.Reason)}
 		if r.RequiredBy != nil {
 			res.RequiredBy = slices.Clone(*r.RequiredBy)

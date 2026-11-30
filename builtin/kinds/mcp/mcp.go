@@ -399,7 +399,8 @@ func asFallbackSkill(sp kind.Spec, _ adapter.Capabilities, opt kind.RenderOption
 const maxDescription = 1024
 
 // asSkill writes the skill that tells the AI how to call the server's tools on demand. It holds
-// nothing about how the server is reached, and no secret: the command line knows those.
+// nothing about how the server is reached, and no secret: the command line knows those. It lists
+// the tools the AI is given: none that opt.Hidden reports.
 func asSkill(s spec, opt kind.RenderOptions, degraded string) ([]adapter.Artifact, error) {
 	if opt.CLI == "" {
 		return nil, fmt.Errorf("%v: the name of the command-line program is missing from the render options", s.ref)
@@ -437,6 +438,9 @@ func asSkill(s spec, opt kind.RenderOptions, degraded string) ([]adapter.Artifac
 	b.WriteString("The command prints what the tool returns. It connects to the server and supplies any personal secrets the server needs; never put a secret on the command line.\n\n")
 	b.WriteString("## Tools\n\n")
 	for _, t := range s.tools {
+		if opt.Hidden != nil && opt.Hidden(t.Name) {
+			continue // the command line does not give the AI this tool either
+		}
 		b.WriteString("- `" + t.Name + "`")
 		if t.Summary != "" {
 			b.WriteString(": " + t.Summary)

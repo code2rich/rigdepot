@@ -17,6 +17,7 @@ import (
 	"github.com/code2rich/rigdepot/ext/adapter"
 	"github.com/code2rich/rigdepot/ext/resource"
 	"github.com/code2rich/rigdepot/internal/desired"
+	"github.com/code2rich/rigdepot/internal/envmap"
 	"github.com/code2rich/rigdepot/internal/executor"
 	"github.com/code2rich/rigdepot/internal/manifest"
 )
@@ -165,6 +166,9 @@ type Options struct {
 	// it: the state is one kept from earlier because its source cannot be reached, and what
 	// the source would say now is unknown.
 	Keep bool
+	// Locale is the language of the environment map when the source does not say
+	// (desired.State.Locale is empty), such as the person's own; empty means English.
+	Locale string
 }
 
 // Plan is what a run will do.
@@ -181,6 +185,11 @@ type Plan struct {
 	// Consents lists the global configuration files the plan changes, with whether the person
 	// agreed to changing each before.
 	Consents []Consent
+	// Map is the environment map, written into every tool that takes skills; nil when the
+	// desired state has no environment, server or database. Hidden are the tools of MCP servers
+	// bound to an environment that the AI is not given, and why (envs.go).
+	Map    *EnvMap
+	Hidden []HiddenTool
 
 	fingerprint string
 	planned     []string            // tools that take part
@@ -293,6 +302,8 @@ func (e *Engine) Plan(ctx context.Context, st *desired.State, opt Options) (*Pla
 	for _, f := range st.Failed {
 		failed[f.Ref.Code] = true
 	}
+	ev := e.environments(st, opt)
+	p.Map, p.Hidden = ev.info, ev.hidden
 	var tps []*toolPlan
 	for _, t := range tools {
 		tp := &toolPlan{t: t, info: Tool{ID: t.id(), Name: t.profile.Name, Detection: t.det}, held: map[string]bool{}}
@@ -305,8 +316,9 @@ func (e *Engine) Plan(ctx context.Context, st *desired.State, opt Options) (*Pla
 			tp.held[code] = true
 		}
 		caps := t.a.Capabilities(t.det)
-		r := render(st.Resources, caps, e.renderOptions())
+		r := render(st.Resources, caps, e.renderOptions(), ev, proxies(caps, opt))
 		r.artifacts, tp.info.BehindEntry = launch(r.artifacts, caps, opt)
+		ev.addMap(&r, caps)
 		tp.info.Degraded = r.degraded
 		tp.info.Skips = append(tp.info.Skips, r.skips...)
 		for code, err := range r.failed {
@@ -339,6 +351,9 @@ func (e *Engine) Plan(ctx context.Context, st *desired.State, opt Options) (*Pla
 		for _, sk := range tp.info.Skips {
 			tp.held[sk.Resource.Code] = true
 		}
+		// A guarded server the tool could only take natively holds nothing back: a native entry
+		// written for it before is undone.
+		tp.info.Skips = append(tp.info.Skips, r.refused...)
 	}
 
 	p.shared = dedupe(tps)
@@ -489,6 +504,16 @@ func revertItem(en manifest.Entry, obs executor.Observed, st *desired.State) Ite
 			if x.Ref.Code == en.Resource {
 				ref.Kind = x.Ref.Kind
 			}
+		}
+	}
+	if ref.Kind == "" && en.Resource == envmap.Resource.Code && (st == nil || !st.Known(en.Resource)) {
+		// One of the two virtual resources, which share the entry's name: the environment map
+		// is a skill directory, the single entry a key of a tool's configuration.
+		switch en.Op {
+		case manifest.OpTree:
+			ref.Kind = envmap.Resource.Kind
+		case manifest.OpKey:
+			ref.Kind = SingleEntry.Kind
 		}
 	}
 	return Item{

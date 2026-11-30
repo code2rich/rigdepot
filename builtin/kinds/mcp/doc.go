@@ -39,7 +39,8 @@
 //  2. As a skill, when the server is meant to be used on demand ("delivery: on-demand"). The
 //     skill lists the server's tools and tells the AI to call them through the command line
 //     ("<cli> mcp call <code> <tool> '<JSON>'"). It holds nothing about how the server is
-//     reached, and no secret.
+//     reached, and no secret. Tools the core says the AI is not given (RenderOptions.Hidden:
+//     those the tier of the server's environment keeps back) are not listed.
 //  3. As the same skill, marked with the explanation "mcp.as_skill", when a server meant to be
 //     connected natively cannot be: the tool takes no MCP servers or not this transport. An SSE
 //     server always ends up here, because the artifacts know no SSE transport. A server that

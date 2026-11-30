@@ -102,6 +102,9 @@ func (a *app) runSync(ctx context.Context, cmd *cobra.Command, f syncFlags) erro
 		Tools:     f.tools,
 		Disabled:  l.cfg.List(localconfig.KeyToolsDisabled),
 		Overwrite: f.overwrite,
+		// The environment map is in the repository's language; a source that does not say has
+		// it in the person's.
+		Locale: a.p.Lang().String(),
 	}
 	rem.apply(&opt)
 	opt.MCPMode, opt.Launcher = a.mcpOptions(l.cfg, rem)
@@ -304,9 +307,11 @@ func (a *app) planView(l *local, p *sync.Plan, st *desired.State, f syncFlags) v
 	} else {
 		v.head = append(v.head, a.p.T(msg.PlanTotal, i18n.Count(n)))
 	}
-	for _, g := range a.changeGroups(l, p, p.Items) {
+	// The environment map has its own group, with the tools the AI is not given.
+	for _, g := range a.changeGroups(l, p, slices.DeleteFunc(slices.Clone(p.Items), isMap)) {
 		v.add(g)
 	}
+	v.add(a.envGroup(l, p))
 	v.add(a.knowledgeGroup(l, st, nil))
 	v.add(a.attentionGroup(l, p))
 	v.add(a.skippedGroup(p, st))

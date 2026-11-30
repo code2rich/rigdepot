@@ -93,6 +93,38 @@ type State struct {
 	Failed []Failed
 	// Notices are advisory remarks about the source, such as unknown fields.
 	Notices []repoformat.Issue
+	// Locale is the language of the source's own text (rigdepot.yaml's locale), which the
+	// environment map is written in; empty when the source does not say (the server).
+	Locale string
+	// Tiers holds the tier of every environment the source holds that could be read, by code,
+	// delivered or not: a server bound to an environment the person does not get is still
+	// guarded by that environment's tier. See Tier.
+	Tiers map[string]resource.Tier
+	// Unset are the personal secrets the resources need that the person has not set, sorted,
+	// when the source knows (the server); nil when it cannot tell (a repository).
+	Unset []string
+}
+
+// Tier returns the tier of the environment with the given code, or the empty Tier when the
+// source holds no such environment that could be read: whoever guards by it then treats it as
+// production.
+func (s *State) Tier(env string) resource.Tier {
+	return s.Tiers[env]
+}
+
+// tiers collects the tiers of the environments among specs, by code.
+func tiers(into map[string]resource.Tier, ref resource.Ref, sp kind.Spec) map[string]resource.Tier {
+	m, ok := sp.(kind.Mapper)
+	if !ok {
+		return into
+	}
+	if e := m.MapEntry(); e.Env != nil {
+		if into == nil {
+			into = map[string]resource.Tier{}
+		}
+		into[ref.Code] = e.Env.Tier
+	}
+	return into
 }
 
 // Lookup returns the delivered resource with the given code.
@@ -156,8 +188,9 @@ func (f Filter) Decide(code string, m resource.Meta) (bool, Reason) {
 
 // FromRepo computes the desired state from a repository as read.
 func FromRepo(repo *repoformat.Repo, src Source, f Filter) *State {
-	st := &State{Source: src, Notices: slices.Clone(repo.Notices)}
+	st := &State{Source: src, Notices: slices.Clone(repo.Notices), Locale: repo.Config.Locale}
 	for _, r := range repo.Resources {
+		st.Tiers = tiers(st.Tiers, r.Ref, r.Spec)
 		ok, why := f.Decide(r.Ref.Code, r.Effective)
 		if !ok {
 			st.Excluded = append(st.Excluded, Excluded{Ref: r.Ref, Meta: r.Effective, Reason: why})

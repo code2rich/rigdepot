@@ -15,6 +15,7 @@ import (
 	"github.com/code2rich/rigdepot/ext/resource"
 	"github.com/code2rich/rigdepot/internal/brand"
 	"github.com/code2rich/rigdepot/internal/desired"
+	"github.com/code2rich/rigdepot/internal/envmap"
 	"github.com/code2rich/rigdepot/internal/executor"
 	"github.com/code2rich/rigdepot/internal/manifest"
 	"github.com/code2rich/rigdepot/internal/repoformat"
@@ -113,9 +114,14 @@ func TestReportSingleEntry(t *testing.T) {
 		Items: []sync.Item{
 			{Tool: "claude-code", Resource: sync.SingleEntry, Action: sync.ActionCreate, ID: "w1", Target: key("~/.claude.json")},
 			{Tool: "codex", Resource: sync.SingleEntry, Action: sync.ActionCreate, ID: "w2", Target: key("~/.codex/config.toml")},
+			// The environment map shares the entry's name but stands for no server: it is not
+			// reported at all.
+			{Tool: "codex", Resource: envmap.Resource, Action: sync.ActionRevert, ID: "m1", Target: executor.Target{Op: manifest.OpTree, Path: "~/.agents/skills/x"}},
+			{Tool: "claude-code", Resource: envmap.Resource, Action: sync.ActionModified, ID: "m2", Target: executor.Target{Op: manifest.OpTree, Path: "~/.claude/skills/x"}},
 		},
 	}
-	res := &sync.Result{Done: []sync.Done{{Item: p.Items[0]}}, Deferred: []sync.Item{p.Items[1]}}
+	p.Tools[1].Skips = []adapter.Skip{{Resource: envmap.Resource, Reason: adapter.Unsupported}}
+	res := &sync.Result{Done: []sync.Done{{Item: p.Items[0]}, {Item: p.Items[2]}}, Deferred: []sync.Item{p.Items[1]}}
 	body := buildReport(st, p, res, false, true, time.Date(2026, 11, 25, 10, 31, 0, 0, time.UTC))
 	var got []string
 	for _, in := range body.Installs {

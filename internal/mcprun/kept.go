@@ -126,7 +126,8 @@ type Kept struct {
 // Keep writes the MCP servers of a desired state to mcp/<code>.json, so that rgd mcp run, serve
 // and call find them without the repository or the server, and removes the files of servers the
 // state no longer delivers. The file of a server that could not be read this time stays as it
-// was: its state is unknown, not gone.
+// was: its state is unknown, not gone. A server bound to an environment gets that environment's
+// tier as the state knows it (desired.State.Tier).
 func Keep(data home.Dir, st *desired.State) (Kept, error) {
 	var out Kept
 	dir := data.Join(home.MCPDir)
@@ -148,6 +149,12 @@ func Keep(data home.Dir, st *desired.State) (Kept, error) {
 			continue
 		}
 		conn := c.Connection()
+		if conn.Environment != "" && conn.Tier == "" {
+			// The kind cannot know its environment's tier: it comes from the environment.
+			// Environment and tier are written together; one that is not known stays empty,
+			// which GuardTier treats as production.
+			conn.Tier = st.Tier(conn.Environment)
+		}
 		s := Server{
 			Schema: formatVersion, Code: r.Ref.Code, Name: r.Meta.Name, Digest: string(r.Digest),
 			Transport: conn.Transport, Command: conn.Command, Args: slices.Clone(conn.Args),

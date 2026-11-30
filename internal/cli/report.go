@@ -13,6 +13,7 @@ import (
 	"github.com/code2rich/rigdepot/ext/adapter"
 	"github.com/code2rich/rigdepot/internal/apiclient"
 	"github.com/code2rich/rigdepot/internal/desired"
+	"github.com/code2rich/rigdepot/internal/envmap"
 	"github.com/code2rich/rigdepot/internal/i18n"
 	"github.com/code2rich/rigdepot/internal/i18n/msg"
 	"github.com/code2rich/rigdepot/internal/sync"
@@ -107,6 +108,9 @@ func buildReport(st *desired.State, p *sync.Plan, res *sync.Result, failed, pend
 		retry[f.Item.ID] = true
 	}
 	for _, it := range p.Items {
+		if it.Resource == envmap.Resource {
+			continue // the environment map belongs to no resource the server has
+		}
 		code, ver := it.Resource.Code, it.Resource.Version
 		switch {
 		case it.Action == sync.ActionRevert:
@@ -142,6 +146,9 @@ func buildReport(st *desired.State, p *sync.Plan, res *sync.Result, failed, pend
 		switch t.Status {
 		case sync.ToolPlanned:
 			for _, sk := range t.Skips {
+				if sk.Resource == envmap.Resource {
+					continue
+				}
 				put(t.ID, sk.Resource.Code, sk.Resource.Version, apiclient.InstallStatusSkipped, string(sk.Reason), "")
 			}
 			for _, f := range st.Failed {

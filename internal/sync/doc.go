@@ -17,6 +17,12 @@
 //	                  Engine.Lock      the cross-process lock; settles what a crash left behind
 //	                  Session.Apply    the same operations again, on the real home directory
 //
+// Environments, servers and databases (kind.Mapper) are not rendered on their own: their entries
+// become one skill, the environment map, which every tool that takes skills gets as the virtual
+// resource env/<entry>. MCP servers bound to an environment of test or above are only reached
+// through the command line, which filters their tools by the tier; Plan.Map and Plan.Hidden say
+// what that does (envs.go).
+//
 // Uninstall is a plan too (Engine.PlanUninstall): every manifest entry undone, newest first. The
 // state of what was written is Engine.Status.
 //

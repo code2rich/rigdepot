@@ -4,6 +4,7 @@
 package cli
 
 import (
+	"cmp"
 	"fmt"
 	"io"
 	"slices"
@@ -11,14 +12,17 @@ import (
 
 	"github.com/code2rich/rigdepot/ext/adapter"
 	"github.com/code2rich/rigdepot/ext/kind"
+	"github.com/code2rich/rigdepot/ext/resource"
 	"github.com/code2rich/rigdepot/internal/brand"
 	"github.com/code2rich/rigdepot/internal/cliout"
 	"github.com/code2rich/rigdepot/internal/desired"
+	"github.com/code2rich/rigdepot/internal/envmap"
 	"github.com/code2rich/rigdepot/internal/executor"
 	"github.com/code2rich/rigdepot/internal/home"
 	"github.com/code2rich/rigdepot/internal/i18n"
 	"github.com/code2rich/rigdepot/internal/i18n/msg"
 	"github.com/code2rich/rigdepot/internal/manifest"
+	"github.com/code2rich/rigdepot/internal/mcprun"
 	"github.com/code2rich/rigdepot/internal/sandbox"
 	"github.com/code2rich/rigdepot/internal/sync"
 )
@@ -43,6 +47,27 @@ type planDoc struct {
 	Summary   summaryDoc    `json:"summary"`
 	// Knowledge are the knowledge bases a sync fetches with the person's own git.
 	Knowledge []knowledgeDoc `json:"knowledge"`
+	// EnvMap is the environment map; absent when there is none. Hidden are the tools of MCP
+	// servers bound to an environment that the AI is not given.
+	EnvMap *envMapDoc  `json:"envMap,omitempty"`
+	Hidden []hiddenDoc `json:"hidden"`
+}
+
+// envMapDoc is the environment map of a plan: how many environments, by tier ("unknown" for an
+// environment whose tier is not known), or why it could not be made.
+type envMapDoc struct {
+	Environments int            `json:"environments"`
+	Tiers        map[string]int `json:"tiers"`
+	Error        string         `json:"error,omitempty"`
+}
+
+// hiddenDoc is a tool the AI is not given; without tool, every tool of the server.
+type hiddenDoc struct {
+	Resource    string `json:"resource"`
+	Environment string `json:"environment"`
+	Tier        string `json:"tier"`
+	Tool        string `json:"tool,omitempty"`
+	Reason      string `json:"reason"`
 }
 
 // knowledgeDoc is a knowledge base fetched into the local data directory, or to be.
@@ -174,6 +199,19 @@ func (a *app) newPlanDoc(p *sync.Plan, st *desired.State, prev *sandbox.Result) 
 	d := planDoc{
 		Uninstall: p.Uninstall, Tools: []toolDoc{}, Ops: []opDoc{}, Attention: []opDoc{}, Degraded: []degradedDoc{},
 		Shared: []sharedDoc{}, Skipped: []skipDoc{}, Failed: []failedDoc{}, Preview: []changeDoc{}, Knowledge: []knowledgeDoc{},
+		Hidden: []hiddenDoc{},
+	}
+	if m := p.Map; m != nil {
+		d.EnvMap = &envMapDoc{Environments: m.Envs(), Tiers: map[string]int{}}
+		for _, t := range m.Tiers {
+			d.EnvMap.Tiers[cmp.Or(string(t.Tier), "unknown")] = t.Count
+		}
+		if m.Err != nil {
+			d.EnvMap.Error = m.Err.Error()
+		}
+	}
+	for _, h := range p.Hidden {
+		d.Hidden = append(d.Hidden, hiddenDoc{Resource: h.Resource.Code, Environment: h.Environment, Tier: string(h.Tier), Tool: h.Tool, Reason: string(h.Reason)})
 	}
 	if st != nil {
 		d.Source = newSourceDoc(st.Source)
@@ -468,6 +506,71 @@ func (a *app) changeGroups(l *local, p *sync.Plan, items []sync.Item) []group {
 		globalAgreed.title = a.p.T(msg.UninstallGroupGlobal, i18n.V("backup", a.showData(l, home.BackupDir)+"/"))
 	}
 	return []group{created, updated, removed, global, globalAgreed}
+}
+
+// isMap reports whether an item is the environment map's.
+func isMap(it sync.Item) bool { return it.Resource == envmap.Resource }
+
+// envGroup is the environments of a plan: where the environment map is written, and which
+// tools of the MCP servers bound to an environment the AI is not given, and why.
+func (a *app) envGroup(l *local, p *sync.Plan) group {
+	g := group{title: a.p.T(msg.PlanGroupEnv)}
+	names := toolNames(p)
+	for _, it := range p.Items {
+		if !isMap(it) || !it.Action.Changes() {
+			continue
+		}
+		ln := a.itemLine(l, p, names, it)
+		if p.Map != nil && p.Map.Err == nil && it.Action.Writes() {
+			ln.note = a.mapNote(p.Map) + " · " + ln.note
+		}
+		g.lines = append(g.lines, ln)
+	}
+	if p.Map != nil && p.Map.Err != nil {
+		g.warn = true
+		g.lines = append(g.lines, line{mark: "!", style: cliout.Yellow, path: a.p.T(msg.PlanEnvMapFailed, i18n.V("detail", p.Map.Err.Error()))})
+	}
+	for _, h := range p.Hidden {
+		path := h.Resource.Code
+		if h.Tool != "" {
+			path += " · " + h.Tool
+		}
+		key := msg.PlanEnvHiddenUnmarked
+		switch {
+		case h.Reason == mcprun.HiddenTier:
+			key = msg.PlanEnvHiddenTier
+		case h.Reason == mcprun.HiddenWrites:
+			key = msg.PlanEnvHiddenWrites
+		case h.Tool == "":
+			key = msg.PlanEnvHiddenNoneListed
+		}
+		g.lines = append(g.lines, line{mark: "-", style: cliout.Dim, path: path,
+			note: a.p.T(key, i18n.V("tier", a.tierName(h.Tier)), i18n.V("env", h.Environment))})
+	}
+	return g
+}
+
+// mapNote says what the environment map holds: how many environments, by tier.
+func (a *app) mapNote(m *sync.EnvMap) string {
+	var tiers []string
+	for _, t := range m.Tiers {
+		tiers = append(tiers, a.tierName(t.Tier)+" "+fmt.Sprint(t.Count))
+	}
+	return a.p.T(msg.PlanEnvMap, i18n.Count(m.Envs()), i18n.V("tiers", strings.Join(tiers, " · ")))
+}
+
+func (a *app) tierName(t resource.Tier) string {
+	switch t {
+	case resource.TierDev:
+		return a.p.T(msg.PlanEnvTierDev)
+	case resource.TierTest:
+		return a.p.T(msg.PlanEnvTierTest)
+	case resource.TierStaging:
+		return a.p.T(msg.PlanEnvTierStaging)
+	case resource.TierProd:
+		return a.p.T(msg.PlanEnvTierProd)
+	}
+	return a.p.T(msg.PlanEnvTierUnknown)
 }
 
 // attentionGroup lists what is left for the person.

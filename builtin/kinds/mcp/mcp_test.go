@@ -371,3 +371,32 @@ func TestParseRefusesAMalformedBinding(t *testing.T) {
 		})
 	}
 }
+
+// The skill lists only the tools the core does not hide (RenderOptions.Hidden): the AI reads the
+// same tools rgd mcp call answers with.
+func TestSkillLeavesOutHiddenTools(t *testing.T) {
+	s := parse(t, "shop-db")
+	o := opt
+	o.Hidden = func(tool string) bool { return tool != "query" }
+	arts, err := asFallbackSkill(s, adapter.Capabilities{Skills: true}, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := string(arts[0].(adapter.SkillDir).Files[0].Data)
+	if !strings.Contains(data, "- `query`: 执行一条查询") {
+		t.Errorf("the tool the AI is given is not listed:\n%s", data)
+	}
+	for _, hidden := range []string{"`list_tables`", "`execute`", "changes data"} {
+		if strings.Contains(data, hidden) {
+			t.Errorf("the skill lists %s, which is hidden:\n%s", hidden, data)
+		}
+	}
+
+	all, err := asFallbackSkill(s, adapter.Capabilities{Skills: true}, opt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if data := string(all[0].(adapter.SkillDir).Files[0].Data); !strings.Contains(data, "`execute`") || !strings.Contains(data, "`list_tables`") {
+		t.Errorf("without Hidden every tool is listed:\n%s", data)
+	}
+}

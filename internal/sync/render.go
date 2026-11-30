@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 
 	"github.com/code2rich/rigdepot/ext/adapter"
 	"github.com/code2rich/rigdepot/ext/kind"
@@ -31,6 +32,9 @@ type rendered struct {
 	skips []adapter.Skip
 	// failed are the resources whose rendering failed: unknown for this tool.
 	failed map[string]error
+	// refused are the guarded MCP servers that would only fit the tool natively, which they must
+	// not be. Unlike skips they hold nothing back: what was written for them before is undone.
+	refused []adapter.Skip
 }
 
 // renderOptions are the options every resource is rendered with on this computer: the product's
@@ -50,20 +54,43 @@ func (e *Engine) dataForAI() string {
 
 // render picks, for each resource, the first form of its kind that the tool's capabilities
 // satisfy and whose Render does not say ErrNotApplicable. That order is the fallback rule.
-func render(resources []desired.Resource, caps adapter.Capabilities, opt kind.RenderOptions) rendered {
+//
+// An environment, a server or a database (kind.Mapper, a kind without forms) is left out: it
+// reaches the tools in the environment map. A guarded MCP server (ev.guarded) is rendered with
+// RenderOptions.Hidden, is never delivered natively unless the command line proxies it (proxied:
+// the tool starts the command line's entry instead of the server), and is not delivered at all
+// when the AI is given none of its tools.
+func render(resources []desired.Resource, caps adapter.Capabilities, opt kind.RenderOptions, ev envs, proxied bool) rendered {
 	out := rendered{failed: map[string]error{}}
 	for _, r := range resources {
 		if r.Kind == nil {
 			out.failed[r.Ref.Code] = errors.New("the resource has no kind")
 			continue
 		}
-		delivered := false
+		if _, ok := r.Spec.(kind.Mapper); ok && len(r.Kind.Forms()) == 0 {
+			continue // in the environment map
+		}
+		ropt := opt
+		srv, guarded := ev.guarded[r.Ref.Code]
+		if guarded {
+			if srv.HidesAll() {
+				continue // nothing of it is the AI's: Plan.Hidden says why
+			}
+			ropt.Hidden = func(tool string) bool { return srv.Hidden(tool) != "" }
+		}
+		delivered, refused := false, false
 		for _, f := range r.Kind.Forms() {
 			if !f.Needs.SatisfiedBy(caps) || f.Render == nil {
 				continue
 			}
-			arts, err := f.Render(r.Spec, caps, opt)
+			arts, err := f.Render(r.Spec, caps, ropt)
 			if errors.Is(err, kind.ErrNotApplicable) {
+				continue
+			}
+			if err == nil && guarded && !proxied && slices.ContainsFunc(arts, isServer) {
+				// Connected natively, the server would be outside the command line, which is
+				// where its tools are filtered.
+				refused = true
 				continue
 			}
 			if err == nil {
@@ -75,18 +102,40 @@ func render(resources []desired.Resource, caps adapter.Capabilities, opt kind.Re
 				break
 			}
 			out.artifacts = append(out.artifacts, arts...)
-			if f.Degraded != "" {
-				out.degraded = append(out.degraded, Degraded{Resource: r.Ref, Note: f.Degraded})
+			note := f.Degraded
+			if refused {
+				note = NoteEnvOnDemand
+			}
+			if note != "" {
+				out.degraded = append(out.degraded, Degraded{Resource: r.Ref, Note: note})
 			}
 			delivered = true
 			break
 		}
-		if !delivered {
+		switch {
+		case delivered:
+		case refused:
+			out.refused = append(out.refused, adapter.Skip{Resource: r.Ref, Reason: adapter.Unsupported,
+				Detail: fmt.Sprintf("bound to the %s environment %s, the server is only reached through %s, and the tool takes no skill to call it with",
+					srv.GuardTier(), srv.Environment, opt.CLI)})
+		default:
 			out.skips = append(out.skips, adapter.Skip{Resource: r.Ref, Reason: adapter.Unsupported,
 				Detail: fmt.Sprintf("no form of the %s kind fits what the tool takes", r.Ref.Kind)})
 		}
 	}
 	return out
+}
+
+func isServer(a adapter.Artifact) bool {
+	_, ok := a.(adapter.MCPServer)
+	return ok
+}
+
+// proxies reports whether the command line stands between the tool and the MCP servers it gets
+// (launch rewrites them): the tool starts "<cli> mcp run" or "<cli> mcp serve" instead of a
+// server.
+func proxies(caps adapter.Capabilities, opt Options) bool {
+	return (opt.MCPMode == adapter.MCPLauncher || opt.MCPMode == adapter.MCPSingleEntry) && caps.MCP.Stdio
 }
 
 // checkArtifacts refuses artifacts that do not belong to the resource they were rendered from:

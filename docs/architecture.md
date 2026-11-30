@@ -103,6 +103,8 @@ manifest ───────┘             render each resource for it (the k
                  Report       to the server, when there is one: what was installed, no paths
 ```
 
+Environments, servers and databases have no forms of their own: the engine collects the map entries of every one the person gets, has `internal/envmap` render them, and writes the result into every tool that takes skills as one skill, recorded under the virtual resource `env/rigdepot` (no version, outside every content digest; rewritten only when what it says changes; no map without any entry). An MCP server bound to an environment of test or above is only reached through `rgd`, which filters its tools by the tier: where it would be connected natively (`native-env`), it arrives as the on-demand skill instead, listing only the tools the AI is given, and one whose tools are all hidden is not delivered at all. `rgd sync --plan` shows the map and every hidden tool with the reason.
+
 The rules the engine never bends:
 
 - **Unknown is not empty.** A tool, configuration file or target that cannot be read is left out of the run; nothing of it is written or undone.

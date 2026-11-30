@@ -128,6 +128,12 @@ type RenderOptions struct {
 	// fetched from Git (Pulled), tells the AI where to find it. A kind that needs it fails when
 	// it is empty.
 	Data string
+	// Hidden, when not nil, reports the tools of an MCP server (by the server's own name for
+	// each) that the AI is not given: the core sets it for one resource at a time, for a server
+	// bound to an environment whose tier keeps tools from the AI. A kind that lists a server's
+	// tools for the AI, such as in the skill of on-demand delivery, leaves those out, so that
+	// what the AI reads matches what the command line answers.
+	Hidden func(tool string) bool
 }
 
 // SecretUser is implemented by a Spec whose files refer to personal secrets by name, the way an
