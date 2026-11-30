@@ -1,0 +1,37 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Copyright 2026 The Rigdepot Authors */
+
+/* A-06 环境: the map by tier. From the prototype (环境（A-06）：按级别的地图). A tier is told by the colour of
+   the short bar and by the badge's words together, never by colour alone. */
+
+[data-tier="dev"] { --tier: var(--ink-3) } [data-tier="test"] { --tier: var(--link) } [data-tier="staging"] { --tier: var(--warn) } [data-tier="prod"] { --tier: var(--bad) }
+
+/* The tier strip: four buttons that count each tier and filter by it */
+.tier-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: var(--r-3); background: var(--panel) }
+.tier-c { position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 12px 14px; text-align: left; border-left: 1px solid var(--line); transition: background var(--t-fast) var(--ease) }
+.tier-c:first-child { border-left: 0 } .tier-c:hover { background: var(--hover) } .tier-c.on { background: var(--soft) }
+.tier-c::before { content: ""; position: absolute; left: 0; top: -1px; width: 28px; height: 2px; background: var(--tier) }
+.tier-c b { font-size: 12.5px; font-weight: 600; line-height: 1.45 }
+.tier-c-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px }
+.tier-n { display: inline-flex; align-items: center; gap: 9px; font-family: var(--mono); font-size: 11px; color: var(--ink-3) }
+.tier-n-i { display: inline-flex; align-items: center; gap: 3px } .tier-n svg { width: 12px; height: 12px }
+
+/* The environments, one lane per tier */
+.env-lanes { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; align-items: start }
+.lane { display: grid; gap: 8px; min-width: 0 }
+.lane-h { display: flex; align-items: center; gap: 8px; padding: 0 2px 6px; border-bottom: 1px solid var(--line) }
+.lane-none { padding: 10px 2px }
+.ec { position: relative; display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 12px 14px 0; border: 1px solid var(--line); border-radius: var(--r-3); background: var(--panel) }
+.ec::before { content: ""; position: absolute; left: -1px; top: -1px; width: 28px; height: 2px; background: var(--tier) }
+.ec-n { font-size: 14.5px; font-weight: 600; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; overflow-wrap: anywhere } .ec-n .mono { font-size: 10.5px; font-weight: 400; color: var(--ink-3) }
+.ec-d { font-size: 12.5px; color: var(--ink-2); line-height: 1.55 }
+.ec-m { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--ink-3) } .ec-m span { display: inline-flex; align-items: center; gap: 5px } .ec-m svg { width: 13px; height: 13px }
+.ec-f { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 8px; margin: 0 -14px; padding: 8px 14px; border-top: 1px solid var(--line); font-size: 11.5px; color: var(--ink-3); background: var(--panel-2); border-radius: 0 0 var(--r-3) var(--r-3) }
+.ec-can { display: inline-flex; flex-wrap: wrap; gap: 2px 10px; overflow-wrap: anywhere }
+
+/* The two tables */
+.ev-nw { white-space: nowrap } .ev-any { overflow-wrap: anywhere }
+
+@media (max-width: 760px) {
+  .tier-strip { grid-template-columns: repeat(2, minmax(0, 1fr)) } .tier-c:nth-child(3) { border-left: 0 } .tier-c:nth-child(n+3) { border-top: 1px solid var(--line) }
+}

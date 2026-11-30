@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Rigdepot Authors
 
-// The development stand-in for the endpoints of the "我的" pages (home, catalog, connect, keys, feedback)
-// and the feedback dialog. Imported only by mock.ts, so never part of a real build. The data is the
-// prototype's fictional organisation in the contract's shapes, with names in English and Chinese so the
-// pages can be compared with the prototype in both languages.
+// The development stand-in for the endpoints of the "我的" pages (home, catalog, connect, keys, feedback,
+// environments, whose map is in mock-envs.ts) and the feedback dialog. Imported only by mock.ts, so never
+// part of a real build. The data is the prototype's fictional organisation in the contract's shapes, with
+// names in English and Chinese so the pages can be compared with the prototype in both languages.
 //
 // Besides ?mock=<who>, two switches help check the states a page has to handle:
 //   ?scene=fresh   a newcomer whose computer is not connected yet (no devices, secrets missing)
@@ -14,6 +14,7 @@
 // Each is remembered for the tab (sessionStorage) until set again; ?scene=normal and ?fail=none reset them.
 
 import type { Schemas } from './client'
+import { envMap } from './mock-envs'
 
 export type Who = 'admin' | 'owner' | 'member'
 type Scene = 'normal' | 'fresh' | 'empty'
@@ -996,6 +997,13 @@ export function memberMock(): (request: Request, path: string, who: Who) => Prom
         tokens = [tok, ...tokens]
         return json(201, { token: '<placeholder: rgd_ token, shown once>', access_token: tok })
       }
+      case 'GET /api/v1/me/envmap':
+        return json(
+          200,
+          scene === 'empty'
+            ? { envs: [], servers: [], databases: [] }
+            : envMap(MY_PRODUCTS[who], tr, scene === 'fresh'),
+        )
       case 'GET /api/v1/me/secrets':
         return json(200, {
           items: SECRETS.map((s) => {

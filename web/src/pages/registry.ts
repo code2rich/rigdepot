@@ -70,6 +70,14 @@ export const NAV: readonly NavGroup[] = [
         icon: 'chat',
         component: lazy(() => import('./feedback')),
       },
+      {
+        id: 'envs',
+        path: '/envs',
+        route: '/envs/:kind?/:code?',
+        label: 'nav.envs',
+        icon: 'globe',
+        component: lazy(() => import('./envs')),
+      },
     ],
   },
   {

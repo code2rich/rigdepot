@@ -32,7 +32,7 @@ interface Visit {
   shell: boolean
 }
 
-const me = ['/', '/catalog', '/catalog/jira', '/connect', '/keys', '/feedback', '/feedback/42']
+const me = ['/', '/catalog', '/catalog/jira', '/connect', '/keys', '/feedback', '/feedback/42', '/envs']
 const manage = ['/insights', '/products', '/manage/resources', '/manage/resources/jira']
 const system = ['/admin/users', '/admin/tools', '/admin/audit', '/admin/settings']
 

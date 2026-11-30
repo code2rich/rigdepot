@@ -61,6 +61,12 @@ How the product's words are translated. Use these, so that the command line, the
 | workflow | 工作流 | |
 | knowledge base | 知识库 | |
 | resource repository | 资源仓库 | The Git repository the resources come from |
+| environment; tier | 环境；级别 | Tiers: dev 开发, test 测试, staging 预发, prod 生产. Console page *Environments* |
+| server; database | 服务器；数据库 | Resource kinds `server`, `database`: descriptions, never credentials |
+| level (AI access) | 档位 | `none` 不给 AI, `read` 只读, `write` 可写, `exec` 可执行 |
+| channel | 通道 | The MCP server through which the AI reaches a database |
+| single entry | 单一入口 | The `rigdepot` MCP server that `rgd mcp serve` runs |
+| environment map | 环境地图 | The generated skill listing a person's environments |
 | catalog | 资源目录 | The published resources a person can see (console page *Catalog*) |
 | sync | 同步 | Writing the resources into the AI tools on this computer |
 | plan | 计划 | What a sync would write; `--plan` only shows it |

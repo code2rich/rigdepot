@@ -8,6 +8,7 @@ describe('the navigation', () => {
   it('numbers pages as the prototype does', () => {
     expect(pageCode('home')).toMatchObject({ letter: 'A', number: '01' })
     expect(pageCode('feedback')).toMatchObject({ letter: 'A', number: '05' })
+    expect(pageCode('envs')).toMatchObject({ letter: 'A', number: '06', label: 'nav.envs' })
     expect(pageCode('insights')).toMatchObject({ letter: 'B', number: '01' })
     expect(pageCode('resources')).toMatchObject({ letter: 'C', number: '02' })
     expect(pageCode('settings')).toMatchObject({ letter: 'D', number: '04' })
@@ -33,6 +34,8 @@ describe('the navigation', () => {
     expect(findPage('/catalog')?.id).toBe('catalog')
     expect(findPage('/catalog/design-doc')?.id).toBe('catalog')
     expect(findPage('/manage/resources/x')?.id).toBe('resources')
+    expect(findPage('/envs')?.id).toBe('envs')
+    expect(findPage('/envs/database/shop-test-mysql')?.id).toBe('envs')
     expect(findPage('/catalogue')).toBeUndefined()
     expect(findPage('/nowhere')).toBeUndefined()
   })

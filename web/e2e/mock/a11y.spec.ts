@@ -17,6 +17,7 @@ const PAGES: [string, string][] = [
   ['keys', '/keys?mock=admin'],
   ['feedback', '/feedback?mock=admin'],
   ['feedback item', '/feedback/42?mock=admin'],
+  ['envs', '/envs?mock=admin'],
   ['products', '/products?mock=admin'],
   ['resources', '/manage/resources?mock=admin'],
   ['resource drawer', '/manage/resources/jira?mock=admin'],

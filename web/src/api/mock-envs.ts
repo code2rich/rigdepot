@@ -1,0 +1,444 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The Rigdepot Authors
+
+// The development stand-in's environment map (GET /api/v1/me/envmap), for the environments page. Imported
+// only by mock-member.ts, which answers the route, so never part of a real build. The data is the
+// prototype's (data.js: ENVS, HOSTS, DBS) in the contract's shapes, with what the AI can do as in the first
+// stage (v0.2): dev and test entries with a channel are allowed read-only, those without one are only
+// described, staging is not granted and production is forbidden. ?scene=fresh leaves the shop test
+// database waiting for its secret; ?scene=empty has no map.
+
+import type { Schemas } from './client'
+
+/** Text in both languages, [English, Chinese]. */
+type L = [en: string, zh: string]
+
+const TIER_ORDER: Schemas['EnvTier'][] = ['dev', 'test', 'staging', 'prod']
+
+interface E {
+  code: string
+  name: L
+  summary: L
+  scope: string
+  origin: Schemas['Origin']
+  tier: Schemas['EnvTier']
+  urls: [L, string][]
+  accounts: [L, string][]
+  depends: [string, L][]
+  rules: L[]
+}
+
+const ENVS: E[] = [
+  {
+    code: 'shop-dev',
+    name: ['Shop dev', '商城开发环境'],
+    summary: [
+      'Shared dev gateway and database; rebuilt every Monday 06:00 from scrubbed test data',
+      '共用的开发网关和开发库；每周一 06:00 用测试库的脱敏数据重建',
+    ],
+    scope: 'shop',
+    origin: 'repo',
+    tier: 'dev',
+    urls: [[['Dev gateway', '开发网关'], 'https://shop-dev.example.com']],
+    accounts: [],
+    depends: [],
+    rules: [
+      [
+        'Query the dev database freely, but the rebuild wipes your data, so don’t keep anything there',
+        '开发库随便查，但重建会清掉你的数据，别把它当存储',
+      ],
+    ],
+  },
+  {
+    code: 'shop-test',
+    name: ['Shop test', '商城测试环境'],
+    summary: [
+      'Shop’s integration test environment, deployed from main every day at 02:00',
+      '商城的集成测试环境，每天 02:00 从主干自动部署',
+    ],
+    scope: 'shop',
+    origin: 'repo',
+    tier: 'test',
+    urls: [
+      [['Admin console', '运营后台'], 'https://shop-test.example.com/admin'],
+      [['Storefront', '买家端'], 'https://shop-test.example.com/'],
+      [['API docs', '接口文档'], 'https://shop-test.example.com/api/docs'],
+    ],
+    accounts: [
+      [['Operations admin', '运营管理员'], 'ops_admin'],
+      [['Buyer with 30 past orders', '买家，有 30 个历史订单'], 'buyer01'],
+    ],
+    depends: [['pay-test', ['Checkout goes through Payments test', '下单走支付测试环境']]],
+    rules: [
+      [
+        'Test data always starts with e2e-; clean up after yourself',
+        '测试数据一律以 e2e- 开头，用完自己清理',
+      ],
+      [
+        'Redeployed daily 02:00–02:10; errors in that window aren’t bugs',
+        '每天 02:00–02:10 重新部署，期间不可用，别把这段时间的报错当缺陷',
+      ],
+    ],
+  },
+  {
+    code: 'pay-test',
+    name: ['Payments test', '支付测试环境'],
+    summary: [
+      'Talks to the payment providers’ sandboxes; Shop test uses it at checkout',
+      '对接支付渠道的沙箱，商城测试环境下单时会用到',
+    ],
+    scope: 'pay',
+    origin: 'repo',
+    tier: 'test',
+    urls: [
+      [['Checkout', '收银台'], 'https://pay-test.example.com/cashier'],
+      [['Reconciliation console', '对账后台'], 'https://pay-test.example.com/recon'],
+    ],
+    accounts: [[['Reconciliation clerk', '对账员'], 'recon01']],
+    depends: [],
+    rules: [
+      [
+        'The providers are sandboxes: orders of 10,000 or more are refused outright',
+        '渠道是沙箱，金额 ≥ 10000 元的订单会被渠道直接拒绝',
+      ],
+    ],
+  },
+  {
+    code: 'shop-staging',
+    name: ['Shop staging', '商城预发'],
+    summary: [
+      'Same config and version as production, with a scrubbed copy of yesterday’s production data',
+      '和生产同配置、同版本，数据是前一天的生产脱敏快照',
+    ],
+    scope: 'shop',
+    origin: 'repo',
+    tier: 'staging',
+    urls: [[['Storefront', '买家端'], 'https://shop-staging.example.com/']],
+    accounts: [],
+    depends: [],
+    rules: [['Look, don’t touch; changes go through the release process', '只能看，不能改；要改走发布流程']],
+  },
+  {
+    code: 'shop-prod',
+    name: ['Shop production', '商城生产'],
+    summary: [
+      'Live. Registered on the platform only; the addresses aren’t in the resource repo',
+      '线上。地址只在平台上登记，不进资源仓库',
+    ],
+    scope: 'shop',
+    origin: 'web',
+    tier: 'prod',
+    urls: [[['Storefront', '买家端'], 'https://shop.example.com/']],
+    accounts: [],
+    depends: [],
+    rules: [
+      [
+        'The AI must never connect to any production server or database, under any circumstances',
+        '禁止 AI 连接生产的任何服务器和数据库，任何情况下都不要尝试',
+      ],
+    ],
+  },
+]
+
+interface H {
+  code: string
+  name: L
+  env: string
+  host: string
+  role: L
+  via?: string
+  login: [Schemas['ServerLoginMethod'], string?]
+  level?: 'none' | 'read' | 'exec'
+  paths: [string, L][]
+}
+
+const HOSTS: H[] = [
+  {
+    code: 'shop-test-bastion',
+    name: ['Shop test bastion', '商城测试跳板机'],
+    env: 'shop-test',
+    host: 'bastion.shop-test.example.com',
+    role: ['Bastion', '跳板'],
+    login: ['ssh-key'],
+    level: 'none',
+    paths: [],
+  },
+  {
+    code: 'shop-test-app01',
+    name: ['Shop test app server', '商城测试应用服务器'],
+    env: 'shop-test',
+    host: 'app01.shop-test.example.com',
+    role: ['App (shop-api, shop-job)', '应用（shop-api、shop-job）'],
+    via: 'shop-test-bastion',
+    login: ['ssh-key', 'deploy'],
+    level: 'read',
+    paths: [
+      [
+        '/var/log/shop/',
+        ['App logs, one file a day; app.log is today’s', '应用日志，按天切分，app.log 是当天的'],
+      ],
+    ],
+  },
+  {
+    code: 'pay-test-app01',
+    name: ['Payments test app server', '支付测试应用服务器'],
+    env: 'pay-test',
+    host: 'app01.pay-test.example.com',
+    role: ['App (pay-gateway)', '应用（pay-gateway）'],
+    login: ['ssh-cert'],
+    level: 'read',
+    paths: [['/var/log/pay/', ['Gateway logs', '网关日志']]],
+  },
+  {
+    code: 'shop-staging-app01',
+    name: ['Shop staging app server', '商城预发应用服务器'],
+    env: 'shop-staging',
+    host: 'app01.shop-staging.example.com',
+    role: ['App (shop-api)', '应用（shop-api）'],
+    login: ['ssh-cert'],
+    level: 'read',
+    paths: [['/var/log/shop/', ['App logs', '应用日志']]],
+  },
+  {
+    code: 'shop-prod-app',
+    name: ['Shop production app cluster', '商城生产应用集群'],
+    env: 'shop-prod',
+    host: 'app[01-12].shop.example.com',
+    role: ['App (shop-api, 12 hosts)', '应用（shop-api，12 台）'],
+    login: ['ssh-cert'],
+    paths: [],
+  },
+]
+
+interface D {
+  code: string
+  name: L
+  env: string
+  engine: Schemas['DatabaseEngine']
+  version: string
+  host?: string
+  port?: number
+  database: string
+  via?: string
+  read?: string
+  write?: string
+  level?: 'none' | 'read' | 'write'
+  rows?: number
+  timeout?: string
+  channel?: [string, L]
+  notes: L[]
+}
+
+const DBS: D[] = [
+  {
+    code: 'shop-dev-mysql',
+    name: ['Shop dev database', '商城开发库'],
+    env: 'shop-dev',
+    engine: 'mysql',
+    version: '8.0',
+    host: 'mysql.shop-dev.example.com',
+    port: 3306,
+    database: 'shop',
+    read: 'ai_ro',
+    level: 'read',
+    rows: 200,
+    timeout: '30s',
+    channel: ['shop-dev-db', ['Shop dev database (queries)', '商城开发库（查询）']],
+    notes: [['Same schema as the test database, rebuilt every Monday', '和测试库同结构，每周一重建']],
+  },
+  {
+    code: 'shop-test-mysql',
+    name: ['Shop test database', '商城测试库'],
+    env: 'shop-test',
+    engine: 'mysql',
+    version: '8.0',
+    host: 'mysql.shop-test.example.com',
+    port: 3306,
+    database: 'shop',
+    via: 'shop-test-bastion',
+    read: 'ai_ro',
+    write: 'shop_app',
+    level: 'read',
+    rows: 200,
+    timeout: '30s',
+    channel: ['shop-db', ['Shop test database (queries)', '商城测试库（查询）']],
+    notes: [['Amounts are in cents, as integers', '金额字段都是「分」，整数']],
+  },
+  {
+    code: 'shop-test-redis',
+    name: ['Shop test cache', '商城测试缓存'],
+    env: 'shop-test',
+    engine: 'redis',
+    version: '7',
+    host: 'redis.shop-test.example.com',
+    port: 6379,
+    database: '0',
+    via: 'shop-test-bastion',
+    level: 'none',
+    notes: [['Carts in cart:<user_id>, 30-minute expiry', '购物车 cart:<user_id>，30 分钟过期']],
+  },
+  {
+    code: 'pay-test-pg',
+    name: ['Payments test database', '支付测试库'],
+    env: 'pay-test',
+    engine: 'postgres',
+    version: '16',
+    host: 'pg.pay-test.example.com',
+    port: 5432,
+    database: 'settlement',
+    read: 'ai_ro',
+    level: 'read',
+    rows: 200,
+    timeout: '30s',
+    channel: ['pay-db', ['Payments test database (queries)', '支付测试库（查询）']],
+    notes: [['Settlements are partitioned by biz_date', '结算按 biz_date 分区']],
+  },
+  {
+    code: 'shop-staging-mysql',
+    name: ['Shop staging database', '商城预发库'],
+    env: 'shop-staging',
+    engine: 'mysql',
+    version: '8.0',
+    host: 'mysql.shop-staging.example.com',
+    port: 3306,
+    database: 'shop',
+    read: 'ai_ro',
+    level: 'read',
+    rows: 100,
+    timeout: '15s',
+    channel: ['shop-stg-db', ['Shop staging database (queries)', '商城预发库（查询）']],
+    notes: [['Yesterday’s scrubbed production copy', '前一天的生产脱敏快照']],
+  },
+  {
+    code: 'shop-prod-mysql',
+    name: ['Shop production database', '商城生产库'],
+    env: 'shop-prod',
+    engine: 'mysql',
+    version: '8.0',
+    database: 'shop',
+    notes: [
+      [
+        'No AI. Live data fixes go through change control: write a script, a DBA reviews and runs it',
+        'AI 不连。线上数据问题走变更流程：写好脚本，由 DBA 审核执行',
+      ],
+    ],
+  },
+]
+
+type Access = Schemas['EnvMyAccess']
+
+/** The first stage's access: production forbidden, staging not granted, otherwise by level and channel. */
+function access(
+  tier: Schemas['EnvTier'],
+  level: 'none' | 'read' | 'write' | 'exec' | undefined,
+  channel: boolean,
+  missing: string[],
+): Access {
+  if (tier === 'prod') return { state: 'forbidden' }
+  if (tier === 'staging') return { state: 'not_granted' }
+  const l = level ?? 'read'
+  if (l === 'none' || !channel) return { state: 'no_channel' }
+  return missing.length > 0
+    ? { state: 'needs_secret', level: l, missing_secrets: missing }
+    : { state: 'allowed', level: l }
+}
+
+const rank = (x: { tier: Schemas['EnvTier']; code: string }) => TIER_ORDER.indexOf(x.tier) * 1000
+const byTierThenCode = <T extends { tier: Schemas['EnvTier']; code: string }>(a: T, b: T) =>
+  rank(a) - rank(b) || a.code.localeCompare(b.code)
+
+/**
+ * envMap is the map of someone in the given products: the organisation's entries and their products'.
+ * fresh leaves the shop test database waiting for its read-only password.
+ */
+export function envMap(products: readonly string[], tr: (l: L) => string, fresh: boolean): Schemas['EnvMap'] {
+  const envs = ENVS.filter((e) => e.scope === 'org' || products.includes(e.scope))
+  const tierOf = new Map(envs.map((e) => [e.code, e.tier]))
+  const scopeOf = new Map(envs.map((e) => [e.code, e.scope]))
+  const databases: Schemas['EnvMapDatabase'][] = DBS.filter((d) => tierOf.has(d.env)).map((d) => {
+    const tier = tierOf.get(d.env) ?? 'dev'
+    const missing = fresh && d.code === 'shop-test-mysql' ? ['SHOP_TEST_DB_RO'] : []
+    return {
+      code: d.code,
+      name: tr(d.name),
+      scope: scopeOf.get(d.env) ?? 'org',
+      origin: d.env === 'shop-prod' ? 'web' : 'repo',
+      env: d.env,
+      tier,
+      engine: d.engine,
+      version: d.version,
+      ...(d.host ? { host: d.host } : {}),
+      ...(d.port ? { port: d.port } : {}),
+      database: d.database,
+      ...(d.via ? { via: d.via } : {}),
+      ...(d.read || d.write
+        ? {
+            accounts: {
+              ...(d.read ? { read: { user: d.read, ai: true } } : {}),
+              ...(d.write ? { write: { user: d.write, ai: false } } : {}),
+            },
+          }
+        : {}),
+      notes: d.notes.map(tr),
+      ...(d.level
+        ? {
+            access: {
+              level: d.level,
+              ...(d.rows ? { max_rows: d.rows } : {}),
+              ...(d.timeout ? { timeout: d.timeout } : {}),
+            },
+          }
+        : {}),
+      channels: d.channel ? [{ code: d.channel[0], kind: 'mcp', name: tr(d.channel[1]) }] : [],
+      my_access: access(tier, d.level, d.channel !== undefined, missing),
+    }
+  })
+  const servers: Schemas['EnvMapServer'][] = HOSTS.filter((h) => tierOf.has(h.env)).map((h) => {
+    const tier = tierOf.get(h.env) ?? 'dev'
+    return {
+      code: h.code,
+      name: tr(h.name),
+      scope: scopeOf.get(h.env) ?? 'org',
+      origin: h.env === 'shop-prod' ? 'web' : 'repo',
+      env: h.env,
+      tier,
+      host: h.host,
+      os: 'linux',
+      role: tr(h.role),
+      ...(h.via ? { via: h.via } : {}),
+      login: { method: h.login[0], ...(h.login[1] ? { user: h.login[1] } : {}) },
+      paths: h.paths.map(([path, note]) => ({ path, note: tr(note) })),
+      ...(h.level ? { access: { level: h.level } } : {}),
+      // No channel reaches a server in the first stage: an SSH channel comes with the access module.
+      my_access: access(tier, h.level, false, []),
+    }
+  })
+  const best = (code: string, tier: Schemas['EnvTier']): Access => {
+    if (tier === 'prod') return { state: 'forbidden' }
+    if (tier === 'staging') return { state: 'not_granted' }
+    const mine = [...databases, ...servers].filter((x) => x.env === code).map((x) => x.my_access)
+    return (
+      mine.find((a) => a.state === 'allowed') ??
+      mine.find((a) => a.state === 'needs_secret') ?? { state: 'no_channel' }
+    )
+  }
+  return {
+    envs: envs
+      .map((e) => ({
+        code: e.code,
+        name: tr(e.name),
+        summary: tr(e.summary),
+        scope: e.scope,
+        origin: e.origin,
+        tier: e.tier,
+        urls: e.urls.map(([name, url]) => ({ name: tr(name), url })),
+        accounts: e.accounts.map(([name, user]) => ({ name: tr(name), user })),
+        depends: e.depends.map(([env, note]) => ({ env, note: tr(note) })),
+        rules: e.rules.map(tr),
+        my_access: best(e.code, e.tier),
+      }))
+      .sort(byTierThenCode),
+    servers: servers.sort(byTierThenCode),
+    databases: databases.sort(byTierThenCode),
+  }
+}
