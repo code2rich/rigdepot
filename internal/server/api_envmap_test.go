@@ -5,6 +5,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"slices"
 	"strings"
@@ -87,4 +88,70 @@ func TestMyEnvMapAPI(t *testing.T) {
 	}
 	f.call("PUT", "/api/v1/resources/my-vm/draft", testMember, jsonBody(map[string]any{"kind": "env",
 		"meta": map[string]any{"name": "My VM", "scope": "me"}, "definition": map[string]any{"tier": "dev"}}), nil, http.StatusCreated)
+}
+
+// Staging and production entries say that something is there and what it is for, never how to
+// reach it: no login, via, accounts, port or channels in the answer, the same as the skill. A
+// test entry keeps them.
+func TestMyEnvMapGivesNoWayIntoStagingOrProduction(t *testing.T) {
+	f := newCatalogAPI(t)
+	login := map[string]any{"method": "ssh-key", "user": "deploy", "key": "${secret:SSH_KEY}"}
+	accounts := []any{map[string]any{"name": "Operations admin", "user": "ops-admin", "password": "${secret:OPS_PASSWORD}"}}
+	dbAccounts := map[string]any{"read": map[string]any{"user": "ai_ro", "password": "${secret:DB_RO}"},
+		"write": map[string]any{"user": "app", "password": "${secret:DB_RW}", "ai": false}}
+	for _, tier := range []string{"test", "staging", "prod"} {
+		env := "shop-" + tier
+		f.register(env, "env", map[string]any{"name": env}, map[string]any{"tier": tier, "accounts": accounts})
+		f.register(env+"-bastion", "server", map[string]any{"name": env + " bastion"}, map[string]any{"env": env, "host": "jump." + env + ".example.com", "login": login})
+		f.register(env+"-app", "server", map[string]any{"name": env + " app"}, map[string]any{"env": env, "host": "app." + env + ".example.com",
+			"via": env + "-bastion", "login": login, "paths": []any{map[string]any{"path": "/var/log/shop/"}}})
+		f.register(env+"-mysql", "database", map[string]any{"name": env + " database"}, map[string]any{"env": env, "engine": "mysql",
+			"host": "mysql." + env + ".example.com", "port": 3306, "database": "shop", "via": env + "-bastion", "accounts": dbAccounts,
+			"access": map[string]any{"max_rows": 100}})
+		f.register(env+"-db", "mcp", map[string]any{"name": env + " queries", "when": "Querying"}, map[string]any{"env": env, "database": env + "-mysql",
+			"server": map[string]any{"type": "stdio", "command": "mysql-mcp"}})
+	}
+	var raw struct {
+		Envs, Servers, Databases []map[string]any
+	}
+	if err := json.Unmarshal(f.call("GET", "/api/v1/me/envmap", testMember, nil, nil, http.StatusOK).Body.Bytes(), &raw); err != nil {
+		t.Fatal(err)
+	}
+	connection := []string{"login", "via", "accounts", "port", "channels"}
+	seen := 0
+	for _, list := range [][]map[string]any{raw.Envs, raw.Servers, raw.Databases} {
+		for _, e := range list {
+			seen++
+			var shown []string
+			for _, k := range connection {
+				switch v := e[k].(type) {
+				case nil:
+				case []any:
+					if len(v) > 0 {
+						shown = append(shown, k)
+					}
+				default:
+					shown = append(shown, k)
+				}
+			}
+			if a, ok := e["access"].(map[string]any); ok && (a["max_rows"] != nil || a["timeout"] != nil) {
+				shown = append(shown, "access limits")
+			}
+			if e["tier"] == "test" {
+				if len(shown) == 0 {
+					t.Errorf("%s (test) shows no connection details at all", e["code"])
+				}
+				continue
+			}
+			if len(shown) > 0 {
+				t.Errorf("%s (%s) shows %v: %v", e["code"], e["tier"], shown, e)
+			}
+			if e["host"] == nil && e["urls"] == nil {
+				t.Errorf("%s (%s) does not even say where it is: %v", e["code"], e["tier"], e)
+			}
+		}
+	}
+	if seen != 12 {
+		t.Errorf("%d entries, want 12", seen)
+	}
 }

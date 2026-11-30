@@ -145,10 +145,13 @@ test.describe('environments', () => {
     await page.goto('/envs/database/shop-staging-mysql?mock=admin&lang=en')
     await ready(page)
     const staging = page.getByRole('dialog', { name: 'Shop staging database' })
-    await expect(staging.locator('.ev-tool', { hasText: 'query' })).toContainText(
-      'Staging: no tools for the AI in this version',
-    )
     await expect(staging).toContainText('Not given to the AI in this version')
+    // Staging says that it is there and what it is for, never how to reach it (envmap.Redact): no
+    // channel, bastion, port or accounts, as in the map.
+    await expect(staging).toContainText('None: the AI knows where it is but can’t reach it')
+    await expect(staging).toContainText('mysql.shop-staging.example.com')
+    for (const hidden of ['mcp/shop-stg-db', ':3306', 'ai_ro', '100 rows'])
+      await expect(staging).not.toContainText(hidden)
   })
 
   test('production is off limits in the drawer and the map', async ({ page }) => {
@@ -183,7 +186,9 @@ test.describe('environments', () => {
     await expect(plan).toContainText(/\+ shop-db__query +Test: given to the AI/)
     await expect(plan).toContainText(/- shop-db__execute +Test: writes/)
     await expect(plan).toContainText(/\+ shop-dev-db__execute +Dev: given to the AI/)
-    await expect(plan).toContainText(/- shop-stg-db +Staging: no tools/)
+    // GET /me/envmap names no channel of a staging or production database (envmap.Redact), so the
+    // preview lists none: no tool of theirs reaches the AI in this version anyway.
+    await expect(plan).not.toContainText('shop-stg-db')
     await expect(dialog.locator('pre').nth(1)).toContainText('name: "rgd-environments"')
     // A member has nothing to register.
     await dialog.getByRole('button', { name: 'Got it' }).click()

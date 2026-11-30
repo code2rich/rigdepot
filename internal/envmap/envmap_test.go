@@ -485,3 +485,50 @@ func TestRenderRejects(t *testing.T) {
 		t.Errorf("an empty map: error = %v, want ErrEmpty", err)
 	}
 }
+
+// Resolve leaves no way to connect in an entry the AI must not connect to (Redact), so that the
+// skill and GET /me/envmap, which both read what Resolve returns, say the same; the entries it
+// was given are not changed.
+func TestResolveRedacts(t *testing.T) {
+	in := shop()
+	resolved, err := Resolve(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]Resolved{}
+	for _, r := range resolved {
+		got[r.Entry.Code] = r
+	}
+	if e := got["shop-prod"].Entry.Env; len(e.Accounts) != 0 || len(e.URLs) != 1 || len(e.Rules) != 1 {
+		t.Errorf("production environment: %+v", e)
+	}
+	if s := got["shop-prod-app01"].Entry.Server; s.Via != "" || s.Login != (kind.ServerLogin{}) || s.Host != "app01.shop.example.com" || s.Role != "shop-api" {
+		t.Errorf("production server: %+v", s)
+	}
+	db := got["shop-prod-mysql"]
+	if d := db.Entry.Database; d.Port != 0 || d.Via != "" || d.Read != nil || d.Write != nil || d.Host != "mysql.shop.example.com" || d.Database != "shop" {
+		t.Errorf("production database: %+v", d)
+	}
+	if len(db.Entry.Channels) != 0 {
+		t.Errorf("production database's channels: %v", db.Entry.Channels)
+	}
+	for code, r := range got {
+		if Connects(r.Access) {
+			continue
+		}
+		if r.Tier != resource.TierStaging && r.Tier != resource.TierProd {
+			continue
+		}
+		if r.Entry.Env != nil && len(r.Entry.Env.Accounts) > 0 || r.Entry.Server != nil && (r.Entry.Server.Via != "" || r.Entry.Server.Login.Method != "") ||
+			r.Entry.Database != nil && (r.Entry.Database.Via != "" || r.Entry.Database.Read != nil || r.Entry.Database.Write != nil) {
+			t.Errorf("%s (%s) still says how to connect: %+v", code, r.Tier, r.Entry)
+		}
+	}
+	// A test environment keeps everything.
+	if s := got["shop-test-app01"].Entry.Server; s == nil || s.Via == "" || s.Login.User == "" {
+		t.Errorf("test server: %+v", got["shop-test-app01"].Entry)
+	}
+	if in[0].Env.Accounts == nil || in[1].Server.Via == "" || in[2].Database.Read == nil || in[2].Channels == nil {
+		t.Errorf("Resolve changed its input: %+v", in[:3])
+	}
+}

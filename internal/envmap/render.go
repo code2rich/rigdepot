@@ -217,12 +217,6 @@ func (w writer) access(k string, a Access) string {
 	return w.p.T(key, i18n.V("secrets", secrets))
 }
 
-// connects reports whether the map may say how the AI reaches an entry: not where it must not
-// connect.
-func connects(a Access) bool {
-	return a.State != StateForbidden && a.State != StateNotGranted
-}
-
 func (w writer) page(e *envGroup, envs []*envGroup) []byte {
 	var b bytes.Buffer
 	title := e.code
@@ -260,7 +254,7 @@ func (w writer) page(e *envGroup, envs []*envGroup) []byte {
 		}
 		b.WriteString("\n")
 	}
-	if self != nil && len(self.Accounts) > 0 && connects(e.access) {
+	if self != nil && len(self.Accounts) > 0 && Connects(e.access) {
 		b.WriteString("## " + w.p.T(msg.EnvmapSectionAccounts) + "\n\n")
 		for _, a := range self.Accounts {
 			b.WriteString("- " + w.label(w.text(a.Name), code(w.text(a.User))) + "\n")
@@ -322,7 +316,7 @@ func (w writer) heading(b *bytes.Buffer, r Resolved) {
 func (w writer) server(b *bytes.Buffer, r Resolved) {
 	s := r.Entry.Server
 	w.heading(b, r)
-	open := connects(r.Access)
+	open := Connects(r.Access)
 	line := func(key, value string) {
 		if value != "" {
 			b.WriteString("- " + w.field(key, value) + "\n")
@@ -353,7 +347,7 @@ func (w writer) server(b *bytes.Buffer, r Resolved) {
 func (w writer) database(b *bytes.Buffer, r Resolved) {
 	d := r.Entry.Database
 	w.heading(b, r)
-	open := connects(r.Access)
+	open := Connects(r.Access)
 	line := func(key, value string) {
 		if value != "" {
 			b.WriteString("- " + w.field(key, value) + "\n")

@@ -343,6 +343,31 @@ function access(
     : { state: 'allowed', level: l }
 }
 
+/**
+ * connects is the server's envmap.Connects: an entry the AI must not connect to (forbidden, or not
+ * granted) says that it is there and what it is for, never how to reach it.
+ */
+const connects = (a: Access) => a.state !== 'forbidden' && a.state !== 'not_granted'
+
+/** redactServer and redactDatabase leave out what the server leaves out (envmap.Redact). */
+function redactServer(s: Schemas['EnvMapServer']): Schemas['EnvMapServer'] {
+  if (connects(s.my_access)) return s
+  const out = { ...s }
+  delete out.via
+  delete out.login
+  return out
+}
+
+function redactDatabase(d: Schemas['EnvMapDatabase']): Schemas['EnvMapDatabase'] {
+  if (connects(d.my_access)) return d
+  const out: Schemas['EnvMapDatabase'] = { ...d, channels: [] }
+  delete out.port
+  delete out.via
+  delete out.accounts
+  if (d.access) out.access = d.access.level ? { level: d.access.level } : {}
+  return out
+}
+
 const rank = (x: { tier: Schemas['EnvTier']; code: string }) => TIER_ORDER.indexOf(x.tier) * 1000
 const byTierThenCode = <T extends { tier: Schemas['EnvTier']; code: string }>(a: T, b: T) =>
   rank(a) - rank(b) || a.code.localeCompare(b.code)
@@ -424,22 +449,25 @@ export function envMap(products: readonly string[], tr: (l: L) => string, fresh:
   }
   return {
     envs: envs
-      .map((e) => ({
-        code: e.code,
-        name: tr(e.name),
-        summary: tr(e.summary),
-        scope: e.scope,
-        origin: e.origin,
-        tier: e.tier,
-        urls: e.urls.map(([name, url]) => ({ name: tr(name), url })),
-        accounts: e.accounts.map(([name, user]) => ({ name: tr(name), user })),
-        depends: e.depends.map(([env, note]) => ({ env, note: tr(note) })),
-        rules: e.rules.map(tr),
-        my_access: best(e.code, e.tier),
-      }))
+      .map((e) => {
+        const mine = best(e.code, e.tier)
+        return {
+          code: e.code,
+          name: tr(e.name),
+          summary: tr(e.summary),
+          scope: e.scope,
+          origin: e.origin,
+          tier: e.tier,
+          urls: e.urls.map(([name, url]) => ({ name: tr(name), url })),
+          accounts: connects(mine) ? e.accounts.map(([name, user]) => ({ name: tr(name), user })) : [],
+          depends: e.depends.map(([env, note]) => ({ env, note: tr(note) })),
+          rules: e.rules.map(tr),
+          my_access: mine,
+        }
+      })
       .sort(byTierThenCode),
-    servers: servers.sort(byTierThenCode),
-    databases: databases.sort(byTierThenCode),
+    servers: servers.map(redactServer).sort(byTierThenCode),
+    databases: databases.map(redactDatabase).sort(byTierThenCode),
   }
 }
 

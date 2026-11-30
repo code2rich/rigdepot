@@ -103,6 +103,9 @@ var ErrEmpty = errors.New("envmap: the map has no entries")
 //
 // An environment gets the most any of its servers and databases allows, or, without any,
 // StateForbidden for production, StateNotGranted for staging and StateNoChannel otherwise.
+//
+// Every entry comes back as Redact leaves it under its access: one the AI must not connect to
+// (Connects is false) says nothing of how one would.
 func Resolve(entries []Entry) ([]Resolved, error) {
 	if len(entries) == 0 {
 		return nil, ErrEmpty
@@ -166,6 +169,9 @@ func Resolve(entries []Entry) ([]Resolved, error) {
 				out[i].Access = envAccess(r.Tier, children[r.Entry.Code])
 			}
 		}
+	}
+	for i, r := range out {
+		out[i].Entry = Redact(r.Entry, r.Access)
 	}
 	slices.SortStableFunc(out, func(a, b Resolved) int {
 		return cmp.Or(cmp.Compare(tierRank(a.Tier), tierRank(b.Tier)), cmp.Compare(a.Entry.Code, b.Entry.Code))

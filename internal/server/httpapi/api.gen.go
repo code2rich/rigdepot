@@ -1913,13 +1913,17 @@ type EnvMapAccount struct {
 	User string `json:"user"`
 }
 
-// EnvMapDatabase defines model for EnvMapDatabase.
+// EnvMapDatabase Where `my_access.state` is `forbidden` or `not_granted` (every
+// `staging` and `prod` database in this version) it has no `port`,
+// `via`, `accounts`, `channels`, nor `max_rows` and `timeout` under
+// `access`: it says that the database is there and what it is for, not
+// how to reach it.
 type EnvMapDatabase struct {
 	// Access How far the AI may go on the database through Rigdepot. Takes effect from the access module on; until then it is only described.
 	Access   *DatabaseAccess         `json:"access,omitempty"`
 	Accounts *EnvMapDatabaseAccounts `json:"accounts,omitempty"`
 
-	// Channels The MCP servers visible to the caller that are this database's channel (their `database`).
+	// Channels The MCP servers visible to the caller that are this database's channel (their `database`); empty where `my_access.state` is `forbidden` or `not_granted`.
 	Channels []ResourceRef `json:"channels"`
 
 	// Code A resource's code. Lower-case letters, digits and single hyphens; permanent once published.
@@ -1950,7 +1954,9 @@ type EnvMapDatabase struct {
 
 	// Origin Where the content comes from - a resource repository, an uploaded archive, or a form on the web.
 	Origin *Origin `json:"origin,omitempty"`
-	Port   *int    `json:"port,omitempty"`
+
+	// Port Absent where `my_access.state` is `forbidden` or `not_granted`.
+	Port *int `json:"port,omitempty"`
 
 	// Scope Who a resource is for - `org` (everyone), `me` (only its author), or a product code.
 	//
@@ -1987,6 +1993,7 @@ type EnvMapDatabaseAccounts struct {
 
 // EnvMapEnv defines model for EnvMapEnv.
 type EnvMapEnv struct {
+	// Accounts Empty where `my_access.state` is `forbidden` or `not_granted`.
 	Accounts []EnvMapAccount `json:"accounts"`
 
 	// Code A resource's code. Lower-case letters, digits and single hyphens; permanent once published.
@@ -2025,7 +2032,10 @@ type EnvMapLink struct {
 	Url  string `json:"url"`
 }
 
-// EnvMapServer defines model for EnvMapServer.
+// EnvMapServer Where `my_access.state` is `forbidden` or `not_granted` (every
+// `staging` and `prod` server in this version) it has no `via` and no
+// `login`: it says that the server is there and what it is for, not
+// how to reach it.
 type EnvMapServer struct {
 	// Access How far the AI may go on the server through Rigdepot. Takes effect from the access module on; until then it is only described.
 	Access *ServerAccess `json:"access,omitempty"`

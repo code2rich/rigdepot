@@ -166,9 +166,22 @@ type mapDoc struct {
 	Depends []struct {
 		Env string `yaml:"env"`
 	} `yaml:"depends"`
+	Port     int       `yaml:"port"`
+	Accounts yaml.Node `yaml:"accounts"` // a list for an environment, read and write for a database
+	Login    struct {
+		Method string `yaml:"method"`
+		User   string `yaml:"user"`
+	} `yaml:"login"`
 	Access struct {
-		Level string `yaml:"level"`
+		Level   string `yaml:"level"`
+		MaxRows int    `yaml:"max_rows"`
 	} `yaml:"access"`
+}
+
+type account struct {
+	Name string `yaml:"name"`
+	User string `yaml:"user"`
+	AI   *bool  `yaml:"ai"`
 }
 
 func readMapDoc(ref resource.Ref, files fs.FS) (mapDoc, error) {
@@ -204,6 +217,11 @@ func (env) Parse(ref resource.Ref, files fs.FS) (kind.Spec, error) {
 		return nil, err
 	}
 	e := &kind.EnvEntry{Tier: resource.Tier(doc.Tier)}
+	var accounts []account
+	_ = doc.Accounts.Decode(&accounts)
+	for _, a := range accounts {
+		e.Accounts = append(e.Accounts, kind.MapAccount{Name: a.Name, User: a.User})
+	}
 	var refs []string
 	for _, d := range doc.Depends {
 		e.Depends = append(e.Depends, kind.EnvDepend{Env: d.Env})
@@ -226,7 +244,8 @@ func (server) Parse(ref resource.Ref, files fs.FS) (kind.Spec, error) {
 	if err != nil {
 		return nil, err
 	}
-	e := &kind.ServerEntry{Env: doc.Env, Host: doc.Host, Via: doc.Via, Access: kind.ServerAccess{Level: kind.Level(doc.Access.Level)}}
+	e := &kind.ServerEntry{Env: doc.Env, Host: doc.Host, Via: doc.Via, Access: kind.ServerAccess{Level: kind.Level(doc.Access.Level)},
+		Login: kind.ServerLogin{Method: doc.Login.Method, User: doc.Login.User}}
 	return mapSpec{entry: kind.MapEntry{Kind: resource.KindServer, Code: ref.Code, Name: doc.Meta.Name, Summary: doc.Meta.Summary, Server: e},
 		refs: codes(doc.Env, doc.Via)}, nil
 }
@@ -244,8 +263,18 @@ func (database) Parse(ref resource.Ref, files fs.FS) (kind.Spec, error) {
 	if err != nil {
 		return nil, err
 	}
-	e := &kind.DatabaseEntry{Env: doc.Env, Engine: doc.Engine, Host: doc.Host, Database: doc.Name, Via: doc.Via,
-		Access: kind.DatabaseAccess{Level: kind.Level(doc.Access.Level)}}
+	e := &kind.DatabaseEntry{Env: doc.Env, Engine: doc.Engine, Host: doc.Host, Port: doc.Port, Database: doc.Name, Via: doc.Via,
+		Access: kind.DatabaseAccess{Level: kind.Level(doc.Access.Level), MaxRows: doc.Access.MaxRows}}
+	var accounts struct{ Read, Write *account }
+	_ = doc.Accounts.Decode(&accounts)
+	for _, a := range []struct {
+		in  *account
+		out **kind.DatabaseAccount
+	}{{accounts.Read, &e.Read}, {accounts.Write, &e.Write}} {
+		if a.in != nil {
+			*a.out = &kind.DatabaseAccount{User: a.in.User, NoAI: a.in.AI != nil && !*a.in.AI}
+		}
+	}
 	return mapSpec{entry: kind.MapEntry{Kind: resource.KindDatabase, Code: ref.Code, Name: doc.Meta.Name, Summary: doc.Meta.Summary, Database: e},
 		refs: codes(doc.Env, doc.Via)}, nil
 }

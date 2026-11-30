@@ -635,8 +635,12 @@ paths:
         from, for the console's environments page and `rgd env`. An entry
         describes where things are and what must not be done; it never
         carries a password, key or token, nor a `${secret:NAME}` reference.
-        Servers and databases follow their environment's tier. Empty lists
-        when nothing is visible.
+        Servers and databases follow their environment's tier. An entry the
+        AI must not connect to (`my_access.state` is `forbidden` or
+        `not_granted`: every `staging` and `prod` entry in this version) only
+        says that it is there and what it is for: it has no `accounts`,
+        `login`, `via`, `port`, `channels` or per-query limits, the same as
+        the environment map skill. Empty lists when nothing is visible.
       tags: [me]
       responses:
         '200':
@@ -4303,7 +4307,7 @@ components:
         origin: { $ref: '#/components/schemas/Origin' }
         tier: { $ref: '#/components/schemas/EnvTier' }
         urls: { type: array, items: { $ref: '#/components/schemas/EnvMapLink' } }
-        accounts: { type: array, items: { $ref: '#/components/schemas/EnvMapAccount' } }
+        accounts: { type: array, description: 'Empty where `my_access.state` is `forbidden` or `not_granted`.', items: { $ref: '#/components/schemas/EnvMapAccount' } }
         depends: { type: array, items: { $ref: '#/components/schemas/EnvDependency' } }
         rules: { type: array, items: { type: string } }
         my_access: { $ref: '#/components/schemas/EnvMyAccess' }
@@ -4316,6 +4320,11 @@ components:
         user: { type: string }
     EnvMapServer:
       type: object
+      description: |
+        Where `my_access.state` is `forbidden` or `not_granted` (every
+        `staging` and `prod` server in this version) it has no `via` and no
+        `login`: it says that the server is there and what it is for, not
+        how to reach it.
       required: [code, name, scope, env, tier, host, paths, my_access]
       properties:
         code: { $ref: '#/components/schemas/ResourceCode' }
@@ -4347,6 +4356,12 @@ components:
         write: { $ref: '#/components/schemas/EnvMapDatabaseAccount' }
     EnvMapDatabase:
       type: object
+      description: |
+        Where `my_access.state` is `forbidden` or `not_granted` (every
+        `staging` and `prod` database in this version) it has no `port`,
+        `via`, `accounts`, `channels`, nor `max_rows` and `timeout` under
+        `access`: it says that the database is there and what it is for, not
+        how to reach it.
       required: [code, name, scope, env, tier, engine, notes, channels, my_access]
       properties:
         code: { $ref: '#/components/schemas/ResourceCode' }
@@ -4359,13 +4374,13 @@ components:
         engine: { $ref: '#/components/schemas/DatabaseEngine' }
         version: { type: string }
         host: { $ref: '#/components/schemas/EnvHost' }
-        port: { type: integer, minimum: 1, maximum: 65535 }
+        port: { type: integer, minimum: 1, maximum: 65535, description: 'Absent where `my_access.state` is `forbidden` or `not_granted`.' }
         database: { type: string }
         via: { $ref: '#/components/schemas/ResourceCode' }
         accounts: { $ref: '#/components/schemas/EnvMapDatabaseAccounts' }
         notes: { type: array, items: { type: string } }
         access: { $ref: '#/components/schemas/DatabaseAccess' }
-        channels: { type: array, description: 'The MCP servers visible to the caller that are this database''s channel (their `database`).', items: { $ref: '#/components/schemas/ResourceRef' } }
+        channels: { type: array, description: 'The MCP servers visible to the caller that are this database''s channel (their `database`); empty where `my_access.state` is `forbidden` or `not_granted`.', items: { $ref: '#/components/schemas/ResourceRef' } }
         my_access: { $ref: '#/components/schemas/EnvMyAccess' }
     EnvMap:
       type: object

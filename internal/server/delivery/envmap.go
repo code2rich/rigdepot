@@ -24,7 +24,8 @@ type EnvEntry struct {
 	// person's access, worked out by envmap.Resolve.
 	envmap.Resolved
 	// Channels are, for a database, the MCP servers the person sees that are its channel
-	// (database: is this one), by code.
+	// (database: is this one), by code; none when the entry must not say how one connects
+	// (envmap.Connects).
 	Channels []catalog.Resource
 }
 
@@ -37,7 +38,9 @@ type EnvEntry struct {
 // The tier of a server or a database is its environment's, which the server knows even when
 // the person does not see that environment; one whose environment is not published counts as
 // production. Nothing in the map comes from the resources' files beyond their map entries, so
-// it holds no password, key or ${secret:NAME} reference.
+// it holds no password, key or ${secret:NAME} reference; an entry the AI must not connect to
+// (staging and production in this version) says nothing of how one would (envmap.Redact), the
+// same as the environment map skill.
 func (s *Service) EnvMap(ctx context.Context, a access.Actor, configured map[string]bool) ([]EnvEntry, error) {
 	if a.UserID == "" {
 		return nil, ErrDenied
@@ -91,7 +94,14 @@ func (s *Service) EnvMap(ctx context.Context, a access.Actor, configured map[str
 	}
 	out := make([]EnvEntry, len(resolved))
 	for i, r := range resolved {
-		ch := slices.Clone(channels[r.Entry.Code])
+		// The channels the entry still names: none where the map must not say how one connects
+		// (envmap.Redact).
+		var ch []catalog.Resource
+		for _, c := range channels[r.Entry.Code] {
+			if slices.Contains(r.Entry.Channels, c.Code) {
+				ch = append(ch, c)
+			}
+		}
 		slices.SortFunc(ch, func(x, y catalog.Resource) int { return cmp.Compare(x.Code, y.Code) })
 		out[i] = EnvEntry{Resource: byCode[r.Entry.Code], Resolved: r, Channels: ch}
 	}

@@ -436,8 +436,12 @@ export interface paths {
          *     from, for the console's environments page and `rgd env`. An entry
          *     describes where things are and what must not be done; it never
          *     carries a password, key or token, nor a `${secret:NAME}` reference.
-         *     Servers and databases follow their environment's tier. Empty lists
-         *     when nothing is visible.
+         *     Servers and databases follow their environment's tier. An entry the
+         *     AI must not connect to (`my_access.state` is `forbidden` or
+         *     `not_granted`: every `staging` and `prod` entry in this version) only
+         *     says that it is there and what it is for: it has no `accounts`,
+         *     `login`, `via`, `port`, `channels` or per-query limits, the same as
+         *     the environment map skill. Empty lists when nothing is visible.
          */
         get: operations["getMyEnvMap"];
         put?: never;
@@ -2970,6 +2974,7 @@ export interface components {
             origin?: components["schemas"]["Origin"];
             tier: components["schemas"]["EnvTier"];
             urls: components["schemas"]["EnvMapLink"][];
+            /** @description Empty where `my_access.state` is `forbidden` or `not_granted`. */
             accounts: components["schemas"]["EnvMapAccount"][];
             depends: components["schemas"]["EnvDependency"][];
             rules: string[];
@@ -2980,6 +2985,12 @@ export interface components {
             method: components["schemas"]["ServerLoginMethod"];
             user?: string;
         };
+        /**
+         * @description Where `my_access.state` is `forbidden` or `not_granted` (every
+         *     `staging` and `prod` server in this version) it has no `via` and no
+         *     `login`: it says that the server is there and what it is for, not
+         *     how to reach it.
+         */
         EnvMapServer: {
             code: components["schemas"]["ResourceCode"];
             name: string;
@@ -3007,6 +3018,13 @@ export interface components {
             read?: components["schemas"]["EnvMapDatabaseAccount"];
             write?: components["schemas"]["EnvMapDatabaseAccount"];
         };
+        /**
+         * @description Where `my_access.state` is `forbidden` or `not_granted` (every
+         *     `staging` and `prod` database in this version) it has no `port`,
+         *     `via`, `accounts`, `channels`, nor `max_rows` and `timeout` under
+         *     `access`: it says that the database is there and what it is for, not
+         *     how to reach it.
+         */
         EnvMapDatabase: {
             code: components["schemas"]["ResourceCode"];
             name: string;
@@ -3018,13 +3036,14 @@ export interface components {
             engine: components["schemas"]["DatabaseEngine"];
             version?: string;
             host?: components["schemas"]["EnvHost"];
+            /** @description Absent where `my_access.state` is `forbidden` or `not_granted`. */
             port?: number;
             database?: string;
             via?: components["schemas"]["ResourceCode"];
             accounts?: components["schemas"]["EnvMapDatabaseAccounts"];
             notes: string[];
             access?: components["schemas"]["DatabaseAccess"];
-            /** @description The MCP servers visible to the caller that are this database's channel (their `database`). */
+            /** @description The MCP servers visible to the caller that are this database's channel (their `database`); empty where `my_access.state` is `forbidden` or `not_granted`. */
             channels: components["schemas"]["ResourceRef"][];
             my_access: components["schemas"]["EnvMyAccess"];
         };

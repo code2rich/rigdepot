@@ -161,7 +161,11 @@ const ENGINE: Readonly<Record<string, string>> = {
   mongodb: 'MongoDB',
 }
 
-/** connects says whether the map may say how the AI reaches an entry: not where it must not connect. */
+/**
+ * connects says whether the map may say how the AI reaches an entry: not where it must not connect. It is
+ * internal/envmap's Connects; the server already leaves those details out of GET /me/envmap (envmap.Redact),
+ * so this only keeps the preview right for older data.
+ */
 function connects(a: Access): boolean {
   return a.state !== 'forbidden' && a.state !== 'not_granted'
 }
