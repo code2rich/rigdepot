@@ -1,0 +1,5 @@
+# 地址写主机名，端口写在 port
+meta: {name: 商城测试库}
+env: shop-test
+engine: mysql
+host: mysql://mysql.shop-test.example.com

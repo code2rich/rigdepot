@@ -1,0 +1,10 @@
+# 没写档位：MySQL、PostgreSQL 以外的引擎只能描述，档位就是 none，不看环境的级别
+meta:
+  name: 本机开发库
+  summary: 每人本机的 SQLite 文件
+env: shop-dev
+engine: sqlite
+version: "3.45"
+database: ./var/shop.db
+notes:
+  - 第一次运行 make seed 会生成测试数据

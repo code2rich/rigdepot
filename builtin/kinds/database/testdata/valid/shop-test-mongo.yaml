@@ -1,0 +1,8 @@
+meta: {name: 商城测试文档库}
+env: shop-test
+engine: mongodb
+host: mongo.shop-test.example.com
+port: 27017
+database: catalog
+via: shop-test-bastion
+access: { level: none }

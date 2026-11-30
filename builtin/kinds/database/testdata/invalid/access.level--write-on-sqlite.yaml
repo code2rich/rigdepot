@@ -1,0 +1,4 @@
+meta: {name: 本机测试库}
+env: shop-dev
+engine: sqlite
+access: { level: write }

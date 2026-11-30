@@ -1,0 +1,4 @@
+meta: {name: 商城测试文档库}
+env: shop-test
+engine: mongodb
+access: { level: read }

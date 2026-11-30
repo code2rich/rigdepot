@@ -1,0 +1,5 @@
+meta: {name: 商城测试库}
+env: shop-test
+engine: mysql
+accounts:
+  read: { password: "${secret:SHOP_TEST_DB_RO}" }

@@ -1,0 +1,9 @@
+# An engine without a gate can be described; its level can only be none.
+meta: {name: 商城测试缓存}
+env: shop-test
+engine: redis
+host: redis.shop-test.example.com
+port: 6379
+notes:
+  - 购物车放在 cart:<user_id> 下，七天过期
+access: { level: none }

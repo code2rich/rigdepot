@@ -1,0 +1,5 @@
+# 只有 MySQL、PostgreSQL 的语句能分类，其余引擎只能描述
+meta: {name: 商城测试缓存}
+env: shop-test
+engine: redis
+access: { level: read }

@@ -1,0 +1,10 @@
+# Written for a newer version, with one team's own extensions: reported, not refused.
+meta: {name: Shop test database}
+env: shop-test
+engine: postgres
+host: pg.shop-test.example.com
+sslmode: require
+x-backup: nightly
+accounts:
+  read: { user: ai_ro, password: "${secret:SHOP_TEST_DB_RO}", rotated: 2026-11-01 }
+access: { level: read, max_rows: 100, explain: true }

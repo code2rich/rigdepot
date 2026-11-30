@@ -1,0 +1,5 @@
+# 档位固定是 none、read、write
+meta: {name: 商城测试库}
+env: shop-test
+engine: postgres
+access: { level: admin }

@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=https://rigdepot.code2rich.com/schema/repo/v1/kinds/database.schema.json
+meta:
+  name: 商城测试库
+  summary: 商城的业务库（订单、商品、用户）
+  scope: shop
+  maintainers: [xuran]
+
+env: shop-test
+engine: mysql                    # postgres | mysql | sqlite | redis | mongodb | other
+version: "8.0"
+host: mysql.shop-test.example.com
+port: 3306
+database: shop
+via: shop-test-bastion
+
+accounts:
+  read:                          # AI 用的只读账号
+    user: ai_ro
+    password: "${secret:SHOP_TEST_DB_RO}"
+  write:                         # 只给人看「有这么个账号」，AI 永远不用
+    user: shop_app
+    password: "${secret:SHOP_TEST_DB_RW}"
+    ai: false
+
+notes:                           # 表的说明，给 AI 读
+  - orders 按 user_id 分 16 张表：orders_00 到 orders_15
+  - 金额字段都是「分」，整数
+  - 软删除：deleted_at 不为空的行当作不存在
+
+access:
+  level: read                    # none | read | write
+  max_rows: 200                  # 单次最多返回多少行
+  timeout: 30s
