@@ -119,7 +119,7 @@ internal/       核心
 - `internal/device` 和 `internal/keyring`：设备码登录、设备的密钥对和令牌，放在系统钥匙串里，或者只有本人能读的文件里。
 - `internal/flow`：`rgd flow next` 一步一步发放工作流的步骤，每一步检查过了才发下一步。
 - `internal/localsecrets` 按服务端为这台设备封装的样子（用设备公钥做 HPKE）保存个人密钥，只在用的那一刻打开一个。
-- `internal/mcprun` 就是 `rgd mcp`：`run` 启动一个 MCP，把密钥放进它的环境变量；对 HTTP 的 MCP，则把标准输入输出桥接过去，密钥放在请求头里（不监听任何端口）。`serve` 是单一入口：一个 MCP 提供其他所有 MCP 的工具。`call` 调用一个工具，给以 Skill 下发的 MCP 用。缺密钥时，工具调用会回答缺哪个、去哪设，而不是 MCP 起不来。所以 AI 工具看到的永远只是一条命令，不是密钥。
+- `internal/mcprun` 就是 `rgd mcp`：`run` 启动一个 MCP，把密钥放进它的环境变量；对 HTTP 的 MCP，则把标准输入输出桥接过去，密钥放在请求头里（不监听任何端口）。`serve` 是单一入口：一个 MCP 提供其他所有 MCP 的工具；绑定了环境的 MCP 只给它级别允许的工具（测试环境隐藏写工具和没标注的工具，预发和生产一个都不给），`call` 也一样。`call` 调用一个工具，给以 Skill 下发的 MCP 用。缺密钥时，工具调用会回答缺哪个、去哪设，而不是 MCP 起不来。所以 AI 工具看到的永远只是一条命令，不是密钥。
 
 ## 服务端
 

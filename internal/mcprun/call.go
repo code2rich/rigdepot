@@ -23,7 +23,10 @@ func (e *ToolError) Error() string { return "the tool reported an error" }
 // back too, with a *ToolError. Without a tool it returns the server's tools instead, as
 // {"tools": [...]}, so that the AI can see their arguments.
 //
-// A missing secret is a *MissingSecretsError, returned before anything is started.
+// A missing secret is a *MissingSecretsError, returned before anything is started. So is a
+// *HiddenError: a tool the AI is not given because of the environment the server is bound to
+// (Server.Hidden), or, without a tool, a server none of whose tools is given; the tools listed
+// are only the ones given.
 func Call(ctx context.Context, s Server, tool string, args json.RawMessage, o Options) (json.RawMessage, error) {
 	o = o.shared()
 	if len(args) > 0 {
@@ -31,6 +34,13 @@ func Call(ctx context.Context, s Server, tool string, args json.RawMessage, o Op
 		if err := json.Unmarshal(args, &obj); err != nil || obj == nil {
 			return nil, ErrNotJSON
 		}
+	}
+	hidden := s.hiddenError(tool)
+	if tool == "" {
+		hidden = s.allHidden()
+	}
+	if hidden != nil {
+		return nil, hidden
 	}
 	secrets, err := o.secretsFor(s)
 	if err != nil {
@@ -53,9 +63,7 @@ func Call(ctx context.Context, s Server, tool string, args json.RawMessage, o Op
 		if err != nil {
 			return nil, err
 		}
-		if tools == nil {
-			tools = []map[string]any{}
-		}
+		tools = s.offeredTools(tools)
 		return json.Marshal(map[string]any{"tools": tools})
 	}
 	raw, err := cl.callTool(ctx, tool, args)

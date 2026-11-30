@@ -10,6 +10,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -37,6 +39,11 @@ type proxy struct {
 	ups   []*upstream
 	// route is the offered name of every tool → its server and its own name.
 	route map[string]routed
+	// hidden is the name a tool the AI is not given would have been offered under → why
+	// (a *HiddenError), for the tools of the servers in ups; guarded is the code of every
+	// server none of whose tools is given → its server, which is not started.
+	hidden  map[string]error
+	guarded map[string]Server
 
 	mu       sync.Mutex
 	inflight map[string]context.CancelFunc // by request id
@@ -50,14 +57,22 @@ type routed struct {
 
 // Serve is the single entry (rgd mcp serve): one MCP server on o's streams that offers the tools
 // of every server of servers not delivered on demand, each named ToolName(code, tool), and
-// passes every call on to its server. The servers are started when the AI tool initializes the
+// passes every call on to its server. The tools of a server bound to an environment are only
+// the ones the AI is given (Server.Hidden): the others are neither listed nor called, and a
+// server none of whose tools is given is not started. The servers are started when the AI tool initializes the
 // session, all at once; one that cannot start (a missing secret above all) offers stand-in
 // tools that answer with why. Serve returns when the tool closes its input.
 func Serve(ctx context.Context, servers []Server, o Options) error {
 	o = o.shared()
-	p := &proxy{o: o, out: &lineWriter{w: o.Stdout}, ready: make(chan struct{}), route: map[string]routed{}, inflight: map[string]context.CancelFunc{}}
+	p := &proxy{o: o, out: &lineWriter{w: o.Stdout}, ready: make(chan struct{}), route: map[string]routed{},
+		hidden: map[string]error{}, guarded: map[string]Server{}, inflight: map[string]context.CancelFunc{}}
 	for _, s := range servers {
-		if !s.OnDemand {
+		switch {
+		case s.OnDemand:
+		case s.HidesAll():
+			p.guarded[s.Code] = s
+			fmt.Fprintln(o.Stderr, s.allHidden())
+		default:
 			p.ups = append(p.ups, &upstream{s: s})
 		}
 	}
@@ -193,8 +208,15 @@ func (p *proxy) startOne(ctx context.Context, u *upstream) {
 // digest of their full names.
 func (p *proxy) names() {
 	for _, u := range p.ups {
+		for _, t := range u.s.Tools {
+			if err := u.s.hiddenError(t.Name); err != nil {
+				p.hidden[ToolName(u.s.Code, t.Name)] = err
+			}
+		}
 		if u.cl == nil {
-			u.tools = standInTools(u.s, func(t string) string { return ToolName(u.s.Code, t) }, u.unavailable)
+			given := u.s
+			given.Tools = slices.DeleteFunc(slices.Clone(u.s.Tools), func(t Tool) bool { return u.s.Hidden(t.Name) != "" })
+			u.tools = standInTools(given, func(t string) string { return ToolName(u.s.Code, t) }, u.unavailable)
 			for _, t := range u.tools {
 				p.route[t["name"].(string)] = routed{up: u}
 			}
@@ -207,6 +229,10 @@ func (p *proxy) names() {
 				continue
 			}
 			name := ToolName(u.s.Code, orig)
+			if err := u.s.hiddenError(orig); err != nil {
+				p.hidden[name] = err
+				continue
+			}
 			if _, taken := p.route[name]; taken {
 				sum := sha256.Sum256([]byte(u.s.Code + Separator + orig))
 				suffix := "_" + hex.EncodeToString(sum[:])[:hashLen]
@@ -249,6 +275,8 @@ func (p *proxy) call(ctx context.Context, m message) []byte {
 	json.Unmarshal(params["name"], &name)
 	r, ok := p.route[name]
 	switch {
+	case !ok && p.refused(name) != nil:
+		return response(m.ID, toolError(p.refused(name).Error()))
 	case !ok:
 		return errorResponse(m.ID, codeInvalidParams, fmt.Sprintf("unknown tool %q", name))
 	case r.up.cl == nil:
@@ -270,6 +298,20 @@ func (p *proxy) call(ctx context.Context, m message) []byte {
 	}
 	data, _ := json.Marshal(message{JSONRPC: "2.0", ID: m.ID, Result: raw})
 	return data
+}
+
+// refused returns why a tool the AI asked for by a name that is not offered is not given, or nil
+// when no tool the AI is not given has that name.
+func (p *proxy) refused(name string) error {
+	if err := p.hidden[name]; err != nil {
+		return err
+	}
+	if code, _, ok := strings.Cut(name, Separator); ok {
+		if s, ok := p.guarded[code]; ok {
+			return s.allHidden()
+		}
+	}
+	return nil
 }
 
 func orEmpty(raw json.RawMessage) json.RawMessage {

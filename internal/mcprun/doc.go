@@ -24,6 +24,13 @@
 // The values come from a SecretSource; the command line's opens the sealed copies of package
 // localsecrets with the device key.
 //
+// A server bound to an environment (env: in the repository) gives the AI only the tools its tier
+// allows, in Serve and in Call alike (Server.Hidden): a dev environment, every tool; a test one,
+// only the tools the repository marks with a statement and not with writes; staging and
+// production, none, until access to them can be granted. A tool that is not given is neither
+// listed nor called, and the AI is told why. Run, which starts the server with the tool's own
+// streams, does not filter.
+//
 // A secret that is missing is a clear error, not a server that fails to start: Run then serves
 // a stand-in that answers every tool call with what is missing and how to set it, and Serve
 // offers such stand-ins in place of the server's tools. The AI tells the person; the person sets

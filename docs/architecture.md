@@ -123,7 +123,7 @@ Config keys are set by `internal/configedit`, which edits JSON, JSONC and TOML i
 - `internal/device` and `internal/keyring`: the device code sign-in, the device key pair and token, in the system keychain or in files only the user can read.
 - `internal/flow`: `rgd flow next` hands out a workflow's steps one at a time and checks each before the next.
 - `internal/localsecrets` keeps the personal secrets as the server sealed them for this device (HPKE to the device key) and opens one only at the moment it is used.
-- `internal/mcprun` is `rgd mcp`: `run` starts one MCP server with the secrets in its environment or, for an HTTP server, bridges standard input and output to it with the secrets in the headers (nothing listens on a port); `serve` is the single entry, one MCP server offering the tools of all the others; `call` runs one tool, for servers delivered as a skill. A missing secret becomes a tool answer that says which one to set, not a server that fails to start. AI tools therefore only ever see a command, never a secret.
+- `internal/mcprun` is `rgd mcp`: `run` starts one MCP server with the secrets in its environment or, for an HTTP server, bridges standard input and output to it with the secrets in the headers (nothing listens on a port); `serve` is the single entry, one MCP server offering the tools of all the others (of a server bound to an environment, only the tools its tier allows: a test environment hides the tools that write or are not marked, staging and production hide all; `call` does the same); `call` runs one tool, for servers delivered as a skill. A missing secret becomes a tool answer that says which one to set, not a server that fails to start. AI tools therefore only ever see a command, never a secret.
 
 ## The server
 
