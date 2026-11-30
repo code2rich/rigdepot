@@ -22,6 +22,7 @@ import { kindName } from '../../ui/resource'
 import { CodeBox, copy } from '../../ui/say'
 import { toast } from '../../ui/toast'
 import { putDocument } from '../resources/content'
+import { refusalKnown } from '../resources/refusal'
 import { ENGINE, LEVEL, LOGIN, TIER } from './parts'
 import {
   GATED_ENGINES,
@@ -649,7 +650,7 @@ export function Register(props: { map: EnvMap; onClose: () => void; onRegistered
           {t('envs.reg.fix')}
         </p>
       )}
-      <Fail error={error} />
+      <Fail error={error} known={refusalKnown(error)} />
     </Modal>
   )
 }

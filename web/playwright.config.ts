@@ -9,7 +9,8 @@
 //                   English and the pseudo-language, plus keyboard and accessibility checks.
 //   E2E_MODE=real   the main paths against a real server that tools/dev started at E2E_BASE_URL with an
 //                   empty database: the first-run wizard, sign-in, users, products, uploading and
-//                   publishing a resource, finding it in the catalog.
+//                   publishing a resource, finding it in the catalog, registering environments, their
+//                   databases and the databases' channels and seeing them on the environments page.
 //   E2E_OUT         where screenshots, the report and the traces of failures go.
 
 import { defineConfig, devices } from '@playwright/test'

@@ -2,11 +2,13 @@
 // Copyright 2026 The Rigdepot Authors
 
 // The development stand-in's environment map (GET /api/v1/me/envmap), for the environments page. Imported
-// only by mock-member.ts, which answers the route, so never part of a real build. The data is the
-// prototype's (data.js: ENVS, HOSTS, DBS) in the contract's shapes, with what the AI can do as in the first
-// stage (v0.2): dev and test entries with a channel are allowed read-only, those without one are only
-// described, staging is not granted and production is forbidden. ?scene=fresh leaves the shop test
-// database waiting for its secret; ?scene=empty has no map.
+// only by mock-member.ts, which answers the route, and mock-admin.ts (draftRefusal, for registering on the
+// web), so never part of a real build. The data is the prototype's (data.js: ENVS, HOSTS, DBS) in the
+// contract's shapes, with what the AI can do as in the first stage (v0.2), worked out as the server's
+// envmap.Resolve does (access and envAccess, which mock-envs.test.ts holds to internal/envmap's
+// TestResolve): dev and test entries with a channel are allowed read-only, those without one are only
+// described, those at level none and production are forbidden, staging is not granted. ?scene=fresh leaves
+// the shop test database waiting for its secret; ?scene=empty has no map.
 
 import type { Schemas } from './client'
 
@@ -327,20 +329,48 @@ const DBS: D[] = [
 
 type Access = Schemas['EnvMyAccess']
 
-/** The first stage's access: production forbidden, staging not granted, otherwise by level and channel. */
-function access(
-  tier: Schemas['EnvTier'],
+/**
+ * access is the server's envmap.Resolve for a server or a database in the first stage (no grants yet):
+ * production, or an unknown tier, forbidden; staging not granted; dev and test forbidden at level none (the
+ * level defaults to the tier's, kind.DefaultLevel), described only without a channel, waiting for the
+ * secrets the channel needs, otherwise allowed. The level is always read: until the gate exists, nothing
+ * more is promised, whatever the file allows.
+ */
+export function access(
+  tier: Schemas['EnvTier'] | '',
   level: 'none' | 'read' | 'write' | 'exec' | undefined,
   channel: boolean,
-  missing: string[],
+  missing: readonly string[],
 ): Access {
-  if (tier === 'prod') return { state: 'forbidden' }
   if (tier === 'staging') return { state: 'not_granted' }
-  const l = level ?? 'read'
-  if (l === 'none' || !channel) return { state: 'no_channel' }
+  if (tier !== 'dev' && tier !== 'test') return { state: 'forbidden' }
+  if ((level ?? 'read') === 'none') return { state: 'forbidden' }
+  if (!channel) return { state: 'no_channel' }
   return missing.length > 0
-    ? { state: 'needs_secret', level: l, missing_secrets: missing }
-    : { state: 'allowed', level: l }
+    ? { state: 'needs_secret', level: 'read', missing_secrets: [...new Set(missing)].sort() }
+    : { state: 'allowed', level: 'read' }
+}
+
+/** How much each state lets the AI do, as envmap's State.rank: forbidden (and anything unknown) least. */
+const STATE_RANK: Record<Access['state'], number> = {
+  forbidden: 0,
+  not_granted: 1,
+  no_channel: 2,
+  needs_secret: 3,
+  allowed: 4,
+}
+
+/**
+ * envAccess is envmap.Resolve for an environment: production (or an unknown tier) forbidden, staging not
+ * granted; otherwise described only without servers and databases, else the most any of them allows (the
+ * first of equals).
+ */
+export function envAccess(tier: Schemas['EnvTier'] | '', children: readonly Access[]): Access {
+  if (tier === 'staging') return { state: 'not_granted' }
+  if (tier !== 'dev' && tier !== 'test') return { state: 'forbidden' }
+  let best: Access | undefined
+  for (const c of children) if (!best || STATE_RANK[c.state] > STATE_RANK[best.state]) best = c
+  return best ?? { state: 'no_channel' }
 }
 
 /**
@@ -438,15 +468,11 @@ export function envMap(products: readonly string[], tr: (l: L) => string, fresh:
       my_access: access(tier, h.level, false, []),
     }
   })
-  const best = (code: string, tier: Schemas['EnvTier']): Access => {
-    if (tier === 'prod') return { state: 'forbidden' }
-    if (tier === 'staging') return { state: 'not_granted' }
-    const mine = [...databases, ...servers].filter((x) => x.env === code).map((x) => x.my_access)
-    return (
-      mine.find((a) => a.state === 'allowed') ??
-      mine.find((a) => a.state === 'needs_secret') ?? { state: 'no_channel' }
+  const best = (code: string, tier: Schemas['EnvTier']): Access =>
+    envAccess(
+      tier,
+      [...databases, ...servers].filter((x) => x.env === code).map((x) => x.my_access),
     )
-  }
   return {
     envs: envs
       .map((e) => {
@@ -625,4 +651,79 @@ export function envResource(
     }
   }
   return undefined
+}
+
+/** What the stand-in's server refuses a document for: a problem's code, detail and extensions. */
+export interface Refused {
+  code: string
+  detail: string
+  params?: Record<string, unknown>
+  errors?: Schemas['FieldError'][]
+}
+
+const str = (v: unknown): string => (typeof v === 'string' ? v : '')
+
+/**
+ * draftRefusal is the server's check of an environment, a server, a database or an MCP server that comes
+ * alone, from the web (internal/server/catalog/envs.go): what it refers to must be published (an
+ * environment's depends[].env, a server's or database's env and via, an MCP server's env and database),
+ * other than itself, and of the right kind, as 400 request.invalid with one undefined-ref per problem; and
+ * one in the "me" scope must be, or belong to, an environment of tier dev, as 400
+ * resource.personal_env_not_dev with params {tier, env?}. kindOf is the kind of a published resource the
+ * stand-in has elsewhere (resource management's list).
+ */
+export function draftRefusal(
+  code: string,
+  kind: string,
+  scope: string | undefined,
+  def: Record<string, unknown>,
+  kindOf: (code: string) => string | undefined,
+): Refused | undefined {
+  const published = (c: string): string | undefined =>
+    ENVS.some((e) => e.code === c)
+      ? 'env'
+      : HOSTS.some((h) => h.code === c)
+        ? 'server'
+        : DBS.some((d) => d.code === c)
+          ? 'database'
+          : DBS.some((d) => d.channel?.[0] === c)
+            ? 'mcp'
+            : kindOf(c)
+  const refs: string[] = []
+  if (kind === 'env' && Array.isArray(def.depends)) {
+    for (const d of def.depends as unknown[]) {
+      const env = str((d as Record<string, unknown> | null)?.env)
+      if (env) refs.push(env)
+    }
+  }
+  if (kind === 'server' || kind === 'database' || kind === 'mcp') refs.push(str(def.env))
+  if (kind === 'server' || kind === 'database') refs.push(str(def.via))
+  if (kind === 'mcp') refs.push(str(def.database))
+  const errors: Schemas['FieldError'][] = []
+  const bad = (detail: string) => errors.push({ field: '', code: 'undefined-ref', detail })
+  for (const ref of [...new Set(refs.filter(Boolean))]) {
+    if (ref === code) bad(`refers to itself ("${ref}")`)
+    else if (!published(ref)) bad(`refers to "${ref}", which is not a published resource`)
+  }
+  if (errors.length === 0 && kind === 'mcp') {
+    const env = str(def.env)
+    const db = str(def.database)
+    const envKind = env ? published(env) : undefined
+    if (envKind && envKind !== 'env') bad(`env: "${env}" is not an environment but of kind ${envKind}`)
+    const dbKind = db ? published(db) : undefined
+    const dbEnv = DBS.find((d) => d.code === db)?.env
+    if (dbKind && dbKind !== 'database') bad(`database: "${db}" is not a database but of kind ${dbKind}`)
+    else if (dbEnv !== undefined && dbEnv !== env)
+      bad(`database: "${db}" belongs to the environment "${dbEnv}", not to "${env}", the server's env`)
+  }
+  if (errors.length > 0) return { code: 'request.invalid', detail: 'The request has invalid fields.', errors }
+  if (scope !== 'me' || !['env', 'server', 'database'].includes(kind)) return undefined
+  const env = kind === 'env' ? '' : str(def.env)
+  const tier = kind === 'env' ? str(def.tier) : (ENVS.find((e) => e.code === env)?.tier ?? '')
+  if (tier === 'dev') return undefined
+  return {
+    code: 'resource.personal_env_not_dev',
+    detail: 'Only a dev environment, and its servers and databases, can be personal (the me scope).',
+    params: env ? { tier, env } : { tier },
+  }
 }

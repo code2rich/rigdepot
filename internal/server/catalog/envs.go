@@ -45,7 +45,7 @@ func plaintextCredential(kindID string, f Finding) bool {
 // repository reader checks one against the rest of its repository (repoformat, checkRefs): every
 // code it refers to is a published resource other than itself, and an MCP server's env is an
 // environment and its database a database of that environment. It returns one field error per
-// problem, with the reader's code for them (undefined_ref).
+// problem, with the reader's code for them (undefined-ref).
 func refIssues(c candidate, peers extcheck.Peers) []FieldError {
 	byCode := make(map[string]extcheck.Peer, len(peers))
 	for _, p := range peers {

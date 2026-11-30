@@ -13,6 +13,7 @@
 // resources or repositories.
 
 import type { Schemas } from './client'
+import { draftRefusal } from './mock-envs'
 
 type S = Schemas
 /** Who is signed in; pending is someone not yet in any product (they may list products to apply). */
@@ -1065,6 +1066,15 @@ const routes: [string, RegExp, Handler][] = [
           400,
           'resource.plaintext_secret',
           'A secret is written in plain text. Write it as ${secret:NAME}.',
+        )
+      const refused = draftRefusal(code ?? '', req.kind, req.meta.scope, req.definition, (c) => {
+        const r = db.resources.find((x) => x.res.code === c && x.res.status === 'published')
+        return r?.res.kind
+      })
+      if (refused)
+        return new Response(
+          JSON.stringify({ type: 'about:blank', title: 'Bad Request', status: 400, ...refused }),
+          { status: 400, headers: { 'Content-Type': 'application/problem+json' } },
         )
       let row = db.resources.find((x) => x.res.code === code)
       if (row?.res.origin === 'repo')

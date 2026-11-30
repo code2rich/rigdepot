@@ -17,6 +17,7 @@ import { Drawer } from '../../ui/overlay'
 import { Fail } from '../../ui/fail'
 import { toast } from '../../ui/toast'
 import { parseDefinition, putDocument, templateFor, tooBig, uploadBundle } from './content'
+import { refusalKnown } from './refusal'
 import { BasicFields, DeliveryFields, type Settings } from './fields'
 import { DIRECTORY_KINDS, WEB_KINDS, kindDescription } from './labels'
 import { EnvFields, envTier, useEnvContext } from '../envs/register-dialog'
@@ -213,7 +214,7 @@ function NewUpload(props: {
       <p class="hint" style={{ marginTop: '-8px' }}>
         {t('resources.new.upload_hint')}
       </p>
-      <Fail error={error} />
+      <Fail error={error} known={refusalKnown(error)} />
     </Drawer>
   )
 }
@@ -331,7 +332,7 @@ function NewDocument(props: {
         stages={props.stages}
         products={props.products}
       />
-      <Fail error={error} />
+      <Fail error={error} known={refusalKnown(error)} />
     </Drawer>
   )
 }
@@ -439,7 +440,7 @@ function NewEnvDocument(props: {
           {t('envs.reg.fix')}
         </p>
       )}
-      <Fail error={error} />
+      <Fail error={error} known={refusalKnown(error)} />
     </Drawer>
   )
 }

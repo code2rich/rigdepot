@@ -261,6 +261,30 @@ test.describe('environments', () => {
     await expect(page).toHaveURL(/\/manage\/resources\/member-app01(\?|$)/)
   })
 
+  test('a channel that names an environment nobody published is refused, saying which', async ({ page }) => {
+    await page.goto('/manage/resources?mock=admin&lang=en')
+    await ready(page)
+    await page.getByRole('button', { name: 'New resource' }).first().click()
+    await page.locator('button.pick', { has: page.locator('.pk-t', { hasText: /^MCP ·/ }) }).click()
+    const drawer = page.getByRole('dialog', { name: 'New MCP' })
+    await drawer.getByLabel('Name', { exact: true }).fill('Membership test database (queries)')
+    await drawer.getByLabel('Code', { exact: true }).fill('member-db')
+    await drawer.locator('textarea.mono').fill(
+      JSON.stringify({
+        env: 'member-test',
+        database: 'member-test-mysql',
+        server: { type: 'stdio', command: 'mysql-mcp' },
+        tools: [{ name: 'query', statement: 'sql' }],
+      }),
+    )
+    await drawer.getByRole('button', { name: 'Save as draft' }).click()
+    const alert = drawer.locator('.callout.bad')
+    await expect(alert).toContainText('It refers to something that is not published')
+    await expect(alert).toContainText('"member-test", which is not a published resource')
+    await expect(alert).toContainText('"member-test-mysql", which is not a published resource')
+    await expect(page).toHaveURL(/\/manage\/resources(\?|$)/)
+  })
+
   for (const lang of ['zh-CN', 'en'] as const) {
     for (const theme of ['light', 'dark'] as const) {
       for (const width of [390, 1440]) {

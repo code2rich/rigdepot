@@ -174,7 +174,7 @@ test('the pages at 390 px, dark, in Chinese and the pseudo-language', async ({ b
   await page.setViewportSize({ width: 390, height: 844 })
   await page.emulateMedia({ colorScheme: 'dark' })
   await recordData(page)
-  const paths = ['/', '/catalog', '/connect', '/keys', '/feedback', '/products', '/manage/resources']
+  const paths = ['/', '/catalog', '/envs', '/connect', '/keys', '/feedback', '/products', '/manage/resources']
   const admin = ['/admin/users', '/admin/tools', '/admin/audit', '/admin/settings']
   for (const lang of ['zh-CN', 'en-XA']) {
     for (const path of [...paths, ...admin]) {

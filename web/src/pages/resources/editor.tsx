@@ -27,6 +27,7 @@ import { Fail } from '../../ui/fail'
 import { LoadError } from '../../ui/load'
 import { toast } from '../../ui/toast'
 import { isStale, parseDefinition, putDocument, tooBig, uploadBundle } from './content'
+import { refusalKnown } from './refusal'
 import { BasicFields, DeliveryFields, changes, settingsOf, type Settings } from './fields'
 import { DIRECTORY_KINDS } from './labels'
 
@@ -283,7 +284,7 @@ export function Editor(props: {
         tabs={<Seg value={tab} onChange={setTab} items={tabs} lined label={t('resources.edit.tabs')} />}
         foot={foot}
       >
-        {error !== null && <Fail error={error} />}
+        {error !== null && <Fail error={error} known={refusalKnown(error)} />}
         {tab === 'config' && blocked && (
           <div class="callout bad">
             <Icon name="alert" />
@@ -572,7 +573,7 @@ function Content(props: { r: Resource; draft?: Draft; onDraft: () => Promise<voi
             <span class="pk-d">{t('resources.upload.desc')}</span>
           </span>
         </button>
-        <Fail error={error} />
+        <Fail error={error} known={refusalKnown(error)} />
         {pending}
       </>
     )
@@ -647,7 +648,7 @@ function Content(props: { r: Resource; draft?: Draft; onDraft: () => Promise<voi
           </button>
         </div>
       </div>
-      <Fail error={error} />
+      <Fail error={error} known={refusalKnown(error)} />
       {pending}
     </>
   )
