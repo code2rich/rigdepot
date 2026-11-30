@@ -20,7 +20,7 @@ import (
 // reports, once a release has shipped with the current number; published resources are then
 // checked again, and what the new version finds is shown as advisory for one period before it
 // blocks.
-const rulesetVersion = 1
+const rulesetVersion = 2
 
 func init() {
 	check.SetVersion(rulesetVersion)

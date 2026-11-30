@@ -1,6 +1,7 @@
 {
   "check.bundledenv.found": "{{file}} 里是真实的配置值，会被发给所有人。改为附带一份填占位符的 .env.example。",
   "check.dangerous.delete_root": "会删除根目录或主目录（对 /、~ 或 $HOME 执行 rm -rf）。",
+  "check.dangerous.destructive_sql": "有破坏性的 SQL（{{statement}}）：会删表或删库、清空表，或者改动整张表的每一行。确认它只会落到该落的库上；DELETE 和 UPDATE 请带上 WHERE。",
   "check.dangerous.pipe_to_shell": "把下载的脚本直接交给 shell 执行。先下载、看过再执行，或者写明固定版本和校验和。",
   "check.dangerous.shell_startup": "会改写 shell 启动文件（~/.bashrc、~/.zshrc、~/.profile 或 PowerShell 的 profile）。",
   "check.dangerous.tls_disabled": "关闭了 TLS 证书校验。",

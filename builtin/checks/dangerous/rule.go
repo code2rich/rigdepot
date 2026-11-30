@@ -83,22 +83,46 @@ var (
 
 func (rule) Check(_ context.Context, in check.Input) ([]check.Finding, error) {
 	var found []check.Finding
-	err := textlines.Each(in.Files, func(file string, line int, text string) {
-		for _, p := range patterns {
-			if p.matches(text) {
+	// Lines are gathered per file, because a SQL statement can run over several of them.
+	var file string
+	var lines []string
+	flush := func() {
+		sql := destructiveSQL(file, lines)
+		for i, text := range lines {
+			for _, p := range patterns {
+				if p.matches(text) {
+					found = append(found, check.Finding{
+						Rule:     id,
+						Severity: check.MustFix,
+						File:     file,
+						Line:     i + 1,
+						Message:  "check." + id + "." + p.problem,
+					})
+				}
+			}
+			if keyword, ok := sql[i+1]; ok {
 				found = append(found, check.Finding{
 					Rule:     id,
-					Severity: check.MustFix,
+					Severity: check.Advisory,
 					File:     file,
-					Line:     line,
-					Message:  "check." + id + "." + p.problem,
+					Line:     i + 1,
+					Message:  "check." + id + "." + destructiveSQLProblem,
+					Params:   map[string]any{"statement": keyword},
 				})
 			}
 		}
+	}
+	err := textlines.Each(in.Files, func(f string, _ int, text string) {
+		if f != file {
+			flush()
+			file, lines = f, lines[:0]
+		}
+		lines = append(lines, text)
 	})
 	if err != nil {
 		return nil, err
 	}
+	flush()
 	return found, nil
 }
 

@@ -200,6 +200,7 @@ export type MessageKey =
   | "catalog.view.list"
   | "check.bundledenv.found"
   | "check.dangerous.delete_root"
+  | "check.dangerous.destructive_sql"
   | "check.dangerous.pipe_to_shell"
   | "check.dangerous.shell_startup"
   | "check.dangerous.tls_disabled"

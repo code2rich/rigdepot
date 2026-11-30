@@ -1,6 +1,7 @@
 {
   "check.bundledenv.found": "{{file}} holds real configuration values and would be handed to everyone. Ship a .env.example with placeholders instead.",
   "check.dangerous.delete_root": "Deletes the root or the home directory (rm -rf on /, ~ or $HOME).",
+  "check.dangerous.destructive_sql": "Runs destructive SQL ({{statement}}): it drops a table or a database, empties a table, or changes every row of one. Make sure it can only reach a database meant for it, and give DELETE and UPDATE a WHERE.",
   "check.dangerous.pipe_to_shell": "Runs a downloaded script straight in a shell. Download it, look at it, then run it, or name a fixed version and its checksum.",
   "check.dangerous.shell_startup": "Writes to a shell startup file (~/.bashrc, ~/.zshrc, ~/.profile or the PowerShell profile).",
   "check.dangerous.tls_disabled": "Switches off TLS certificate checks.",
