@@ -87,11 +87,14 @@ type envs struct {
 	guarded map[string]mcprun.Server
 	// hidden is what the AI is not given of the guarded servers.
 	hidden []HiddenTool
+	// mapped is the kind of every environment, server and database of the source, by code,
+	// delivered or not: what reaches the tools only in the map (kind.RenderOptions.Mapped).
+	mapped map[string]string
 }
 
 // environments renders the environment map of st and finds the guarded MCP servers.
 func (e *Engine) environments(st *desired.State, opt Options) envs {
-	out := envs{guarded: map[string]mcprun.Server{}}
+	out := envs{guarded: map[string]mcprun.Server{}, mapped: mappedKinds(st)}
 	for _, r := range st.Resources {
 		c, ok := r.Spec.(kind.Connector)
 		if !ok {
@@ -255,6 +258,45 @@ func countTiers(entries []envmap.Entry) ([]TierCount, error) {
 		}
 	}
 	return out, nil
+}
+
+// mappedKinds returns the kind of every environment, server and database st knows of, by code:
+// delivered, not delivered, or not readable, and every environment with a tier (State.Tiers).
+// Codes are unique across kinds, so a code found here is no other resource.
+func mappedKinds(st *desired.State) map[string]string {
+	out := map[string]string{}
+	for code := range st.Tiers {
+		out[code] = resource.KindEnv
+	}
+	add := func(ref resource.Ref) {
+		switch ref.Kind {
+		case resource.KindEnv, resource.KindServer, resource.KindDatabase:
+			out[ref.Code] = ref.Kind
+		}
+	}
+	for _, r := range st.Resources {
+		add(r.Ref)
+	}
+	for _, x := range st.Excluded {
+		add(x.Ref)
+	}
+	for _, f := range st.Failed {
+		add(f.Ref)
+	}
+	return out
+}
+
+// renderOptions adds to opt what a kind needs to know of the environment map for a tool with
+// caps: which codes are environments, servers and databases, which reach the tools only in the
+// map, and the name of the map's skill when the tool gets the map.
+func (ev envs) renderOptions(opt kind.RenderOptions, caps adapter.Capabilities) kind.RenderOptions {
+	if len(ev.mapped) > 0 {
+		opt.Mapped = func(code string) string { return ev.mapped[code] }
+	}
+	if ev.dir != nil && (kind.Needs{Skills: true}).SatisfiedBy(caps) {
+		opt.Map = ev.dir.DirName
+	}
+	return opt
 }
 
 // addMap puts the environment map into what a tool gets: the skill when the tool takes skills,

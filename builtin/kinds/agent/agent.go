@@ -388,17 +388,43 @@ func (s spec) filesSection() string {
 	return b.String()
 }
 
-// withBinds adds what the agent works with to its instructions.
+// withBinds adds what the agent works with to its instructions. A bound environment, server or
+// database (opt.Mapped) has nothing of its own in the tool: it is named by its code and pointed
+// at the environment map (opt.Map). Binding one gives no access to it.
 func (s spec) withBinds(body string, opt kind.RenderOptions) string {
 	if len(s.binds) == 0 && len(s.mcp) == 0 {
 		return body
 	}
-	var b strings.Builder
-	if len(s.binds) > 0 {
-		b.WriteString("Resources installed along with you; use them where they fit:\n\n")
-		for _, c := range s.binds {
-			b.WriteString("- `" + opt.Prefix + c + "`\n")
+	var own, mapped []string
+	for _, c := range s.binds {
+		k := ""
+		if opt.Mapped != nil {
+			k = opt.Mapped(c)
 		}
+		switch k {
+		case "":
+			own = append(own, "- `"+opt.Prefix+c+"`\n")
+		case resource.KindEnv:
+			mapped = append(mapped, "- `"+c+"`: an environment\n")
+		default:
+			mapped = append(mapped, "- `"+c+"`: a "+k+"\n")
+		}
+	}
+	var b strings.Builder
+	if len(own) > 0 {
+		b.WriteString("Resources installed along with you; use them where they fit:\n\n")
+		b.WriteString(strings.Join(own, ""))
+	}
+	if len(mapped) > 0 {
+		if b.Len() > 0 {
+			b.WriteString("\n")
+		}
+		b.WriteString("Environments, servers and databases you work with")
+		if opt.Map != "" {
+			b.WriteString("; the skill `" + opt.Map + "` says what each is and what you may do there")
+		}
+		b.WriteString(". Working with one gives you no access to it:\n\n")
+		b.WriteString(strings.Join(mapped, ""))
 	}
 	if len(s.mcp) > 0 {
 		if b.Len() > 0 {

@@ -93,3 +93,57 @@ func TestAgentsAndWorkflowsInTheRealTools(t *testing.T) {
 		t.Error("the agent's notes were not kept when it was uninstalled")
 	}
 }
+
+// An agent that binds an environment and a database of the example repository: they reach the
+// tools only in the environment map, so the agent's instructions name them by their code and
+// point at the map's skill, in every real tool, and never at a skill of their own that does not
+// exist. For a person outside the shop product, who gets no map, they are named all the same.
+func TestAnAgentBindsEnvironmentResources(t *testing.T) {
+	w := newWorld(t)
+	w.realTools = true
+	for _, dir := range []string{"~/.claude", "~/.codex", "~/.config/opencode"} {
+		w.mkdir(dir)
+	}
+	const agent = "backend-developer"
+	w.repoWrite("agents/"+agent+"/agent.yaml", "id: "+agent+"\nentry: AGENT.md\nskills: [api-development]\n"+
+		"binds: [unit-testing, shop-test, shop-test-mysql]\nmcp: [gitlab]\nlocal: [memory/, workspace/]\n")
+	w.commit()
+	w.must(cliout.ExitOK, "enable", agent, "--repo", w.repo)
+	tools := []string{"--yes-global", "--tool", "claude-code", "--tool", "codex", "--tool", "opencode"}
+	name := brand.Prefix + agent
+	mapSkill := brand.Prefix + "environments"
+	agentFiles := []string{"~/.claude/agents/" + name + ".md", "~/.config/opencode/agents/" + name + ".md", "~/.agents/skills/" + name + "/SKILL.md"}
+
+	// Outside the shop product: no map, the environment and the database named by their code.
+	w.sync(cliout.ExitOK, tools...)
+	if w.exists("~/.claude/skills/" + mapSkill) {
+		t.Fatal("a person outside the shop product got the shop's environment map")
+	}
+	for _, p := range agentFiles {
+		text := w.read(p)
+		if !strings.Contains(text, "- `shop-test`: an environment\n") || strings.Contains(text, mapSkill) || strings.Contains(text, "`"+brand.Prefix+"shop-test") {
+			t.Errorf("%s, without a map:\n%s", p, text)
+		}
+	}
+
+	w.sync(cliout.ExitOK, append(tools, "--product", "shop")...)
+	for _, p := range agentFiles {
+		text := w.read(p)
+		for _, want := range []string{"- `" + brand.Prefix + "unit-testing`\n", "the skill `" + mapSkill + "`",
+			"- `shop-test`: an environment\n", "- `shop-test-mysql`: a database\n", "no access"} {
+			if !strings.Contains(text, want) {
+				t.Errorf("%s does not say %q:\n%s", p, want, text)
+			}
+		}
+		for _, code := range []string{"shop-test", "shop-test-mysql"} {
+			if strings.Contains(text, "`"+brand.Prefix+code+"`") {
+				t.Errorf("%s names %s as a resource of its own:\n%s", p, code, text)
+			}
+		}
+	}
+	for _, p := range []string{"~/.claude/skills/" + mapSkill + "/SKILL.md", "~/.agents/skills/" + mapSkill + "/SKILL.md"} {
+		if !w.exists(p) {
+			t.Errorf("the map the agent points at is not there: %s", p)
+		}
+	}
+}

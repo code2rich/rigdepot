@@ -134,6 +134,14 @@ type RenderOptions struct {
 	// tools for the AI, such as in the skill of on-demand delivery, leaves those out, so that
 	// what the AI reads matches what the command line answers.
 	Hidden func(tool string) bool
+	// Mapped, when not nil, returns the kind of a code that reaches the tools only in the
+	// environment map (an environment, a server or a database: a kind.Mapper), and "" for any
+	// other code. Such a resource has no artifact of its own to name: a kind that names other
+	// resources for the AI, such as an agent's binds, points it at the map (Map) instead.
+	Mapped func(code string) string
+	// Map is the name of the environment map's skill in the tool, the place where the AI reads
+	// what each environment, server and database is; empty when the tool gets no map.
+	Map string
 }
 
 // SecretUser is implemented by a Spec whose files refer to personal secrets by name, the way an

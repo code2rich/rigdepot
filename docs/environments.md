@@ -279,6 +279,7 @@ rgd-environments/
 - One skill rather than one per environment: every skill's description stays in the AI's context, so one line costs less than dozens. The AI reads a page under `references/` when it needs it.
 - It is different for each person ("what you can do" depends on their products and what they turned on). It is recorded under the virtual resource `env/rigdepot`, has no version and is rewritten only when what it says changes. Without any environment, server or database there is no map, and one written before is removed.
 - It never holds a password, a key, a token or a `${secret:…}` reference, and never shows how to connect by hand (no `mysql -h …`): it sends the AI to the tools Rigdepot gave it. It is written in the repository's language (`locale` in `rigdepot.yaml`).
+- An agent's `binds` can name environments, servers and databases. They have nothing of their own in the tools, so the agent's instructions name them by their code (`shop-test`: an environment) and send it to `rgd-environments`. Binding one says the agent works with it; it grants no access.
 
 Where it lands, in each of the three tools:
 

@@ -41,6 +41,7 @@
 // rule frontmatter says so to the author.
 //
 // What the agent binds and the MCP servers it depends on are named in its instructions, and are
-// references the core checks (kind.Referrer). The environment resources the product design lets
-// an agent bind (databases, servers) are not in a repository and are not read yet.
+// references the core checks (kind.Referrer). A bound environment, server or database
+// (RenderOptions.Mapped) has no artifact of its own: the instructions name it by its code and
+// point at the environment map (RenderOptions.Map). Binding one grants no access.
 package agent

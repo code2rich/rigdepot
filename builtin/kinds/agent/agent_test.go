@@ -198,3 +198,49 @@ func TestWithoutFrontMatter(t *testing.T) {
 		}
 	}
 }
+
+// An environment, a server or a database the agent binds has nothing of its own in the tool: it
+// reaches the tools only in the environment map. The instructions name it by its code, say what
+// it is and point at the map's skill, not at an acme-<code> that does not exist; binding it gives
+// no access. Without a map in the tool they name it all the same, without pointing anywhere.
+// Other binds are as before.
+func TestBindsOfEnvironmentResources(t *testing.T) {
+	s := parse(t, "backend-developer")
+	s.binds = []string{"unit-testing", "shop-test", "shop-test-app", "shop-test-mysql"}
+	mapped := map[string]string{"shop-test": resource.KindEnv, "shop-test-app": resource.KindServer, "shop-test-mysql": resource.KindDatabase}
+	o := opt
+	o.Mapped = func(code string) string { return mapped[code] }
+	o.Map = "acme-environments"
+	got := s.withBinds("Body.\n", o)
+	for _, want := range []string{
+		"Resources installed along with you; use them where they fit:\n\n- `acme-unit-testing`\n\n",
+		"Environments, servers and databases you work with; the skill `acme-environments` says what each is and what you may do there. " +
+			"Working with one gives you no access to it:\n\n" +
+			"- `shop-test`: an environment\n- `shop-test-app`: a server\n- `shop-test-mysql`: a database\n",
+		"MCP servers you depend on: gitlab.",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the instructions do not say\n%s\n---\n%s", want, got)
+		}
+	}
+	for _, code := range []string{"shop-test", "shop-test-app", "shop-test-mysql"} {
+		if strings.Contains(got, "acme-"+code) {
+			t.Errorf("%s is named as an artifact of its own:\n%s", code, got)
+		}
+	}
+
+	o.Map = ""
+	got = s.withBinds("Body.\n", o)
+	if !strings.Contains(got, "Environments, servers and databases you work with. Working with one gives you no access to it:\n\n- `shop-test`: an environment\n") ||
+		strings.Contains(got, "acme-environments") || strings.Contains(got, "acme-shop-test") {
+		t.Errorf("without a map:\n%s", got)
+	}
+
+	// Only environment resources: no list of installed resources.
+	s.binds = []string{"shop-test"}
+	s.mcp = nil
+	o.Map = "acme-environments"
+	if got := s.withBinds("Body.\n", o); strings.Contains(got, "installed along with you") || !strings.Contains(got, "- `shop-test`: an environment\n") {
+		t.Errorf("only an environment:\n%s", got)
+	}
+}
