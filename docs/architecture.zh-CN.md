@@ -115,6 +115,7 @@ internal/       核心
 ### 命令行的其他部分
 
 - `internal/check` 是 `rgd check` 的检查引擎：在一个仓库上跑已登记的规则（`ext/check`）。服务端导入和上传时跑的是同一个引擎，所以两边的结论总是一致。
+- `internal/envmap` 渲染环境地图：一个人拿到的全部环境、服务器、数据库的地图条目（`kind.Mapper`），连同本人对每一项能做什么，写成一个 Skill `rgd-environments`：`SKILL.md` 里一张表，`references/` 下一个环境一页，语言跟仓库。它是纯函数，服务端也用；地图里没有任何密钥引用，也没有手工连接的写法，AI 不该连的（如预发、生产）连登录方式、跳板、账号、通道这些连接细节都不给。
 - `internal/doctor` 是 `rgd doctor` 的自检项，一项一个文件。
 - `internal/device` 和 `internal/keyring`：设备码登录、设备的密钥对和令牌，放在系统钥匙串里，或者只有本人能读的文件里。
 - `internal/flow`：`rgd flow next` 一步一步发放工作流的步骤，每一步检查过了才发下一步。

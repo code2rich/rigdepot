@@ -449,6 +449,138 @@ const (
 	EnableShort = "enable.short"
 	// EnableSyncHint (cli.json): Run "{{command}}" to install it.
 	EnableSyncHint = "enable.sync_hint"
+	// EnvmapAccessDatabaseRead (envmap.json): Query the database (read-only)
+	EnvmapAccessDatabaseRead = "envmap.access.database.read"
+	// EnvmapAccessDatabaseReadNeedsSecret (envmap.json): Query the database (read-only) once the person sets {{secrets}}
+	EnvmapAccessDatabaseReadNeedsSecret = "envmap.access.database.read_needs_secret"
+	// EnvmapAccessDatabaseWrite (envmap.json): Query and change the database (the person confirms each change)
+	EnvmapAccessDatabaseWrite = "envmap.access.database.write"
+	// EnvmapAccessDatabaseWriteNeedsSecret (envmap.json): Query and change the database (the person confirms each change) once t…
+	EnvmapAccessDatabaseWriteNeedsSecret = "envmap.access.database.write_needs_secret"
+	// EnvmapAccessForbidden (envmap.json): **Never connect, under any circumstances**
+	EnvmapAccessForbidden = "envmap.access.forbidden"
+	// EnvmapAccessNoChannel (envmap.json): Described only: nothing connects the AI to it
+	EnvmapAccessNoChannel = "envmap.access.no_channel"
+	// EnvmapAccessNotGranted (envmap.json): Not open to the AI for now: do not connect
+	EnvmapAccessNotGranted = "envmap.access.not_granted"
+	// EnvmapAccessServerExec (envmap.json): Run commands (the person confirms each one)
+	EnvmapAccessServerExec = "envmap.access.server.exec"
+	// EnvmapAccessServerExecNeedsSecret (envmap.json): Run commands (the person confirms each one) once the person sets {{sec…
+	EnvmapAccessServerExecNeedsSecret = "envmap.access.server.exec_needs_secret"
+	// EnvmapAccessServerRead (envmap.json): Run read-only commands, such as reading logs
+	EnvmapAccessServerRead = "envmap.access.server.read"
+	// EnvmapAccessServerReadNeedsSecret (envmap.json): Run read-only commands, such as reading logs, once the person sets {{s…
+	EnvmapAccessServerReadNeedsSecret = "envmap.access.server.read_needs_secret"
+	// EnvmapAccountNoAi (envmap.json): {{user}} (never used by the AI)
+	EnvmapAccountNoAi = "envmap.account.no_ai"
+	// EnvmapAccountsNote (envmap.json): Only the user names are here. When a password is needed, ask the perso…
+	EnvmapAccountsNote = "envmap.accounts.note"
+	// EnvmapDescription (envmap.json): The team's development, test, staging and production environments: add…
+	EnvmapDescription = "envmap.description"
+	// EnvmapFieldAccess (envmap.json): What you can do
+	EnvmapFieldAccess = "envmap.field.access"
+	// EnvmapFieldChannels (envmap.json): Channel (MCP server)
+	EnvmapFieldChannels = "envmap.field.channels"
+	// EnvmapFieldDatabase (envmap.json): Database name
+	EnvmapFieldDatabase = "envmap.field.database"
+	// EnvmapFieldEngine (envmap.json): Engine
+	EnvmapFieldEngine = "envmap.field.engine"
+	// EnvmapFieldHost (envmap.json): Host
+	EnvmapFieldHost = "envmap.field.host"
+	// EnvmapFieldLogin (envmap.json): People sign in with
+	EnvmapFieldLogin = "envmap.field.login"
+	// EnvmapFieldLoginUser (envmap.json): Sign-in user
+	EnvmapFieldLoginUser = "envmap.field.login_user"
+	// EnvmapFieldMaxRows (envmap.json): Most rows per query
+	EnvmapFieldMaxRows = "envmap.field.max_rows"
+	// EnvmapFieldNotes (envmap.json): Notes on the tables
+	EnvmapFieldNotes = "envmap.field.notes"
+	// EnvmapFieldOs (envmap.json): System
+	EnvmapFieldOs = "envmap.field.os"
+	// EnvmapFieldPaths (envmap.json): Directories worth looking at
+	EnvmapFieldPaths = "envmap.field.paths"
+	// EnvmapFieldPort (envmap.json): Port
+	EnvmapFieldPort = "envmap.field.port"
+	// EnvmapFieldReadAccount (envmap.json): Read-only account
+	EnvmapFieldReadAccount = "envmap.field.read_account"
+	// EnvmapFieldRole (envmap.json): Role
+	EnvmapFieldRole = "envmap.field.role"
+	// EnvmapFieldTier (envmap.json): Tier
+	EnvmapFieldTier = "envmap.field.tier"
+	// EnvmapFieldTimeout (envmap.json): Query timeout
+	EnvmapFieldTimeout = "envmap.field.timeout"
+	// EnvmapFieldVia (envmap.json): Reached through
+	EnvmapFieldVia = "envmap.field.via"
+	// EnvmapFieldWriteAccount (envmap.json): Read-write account
+	EnvmapFieldWriteAccount = "envmap.field.write_account"
+	// EnvmapLabel (envmap.json): **{{label}}**: {{value}}
+	EnvmapLabel = "envmap.label"
+	// EnvmapLabelOnly (envmap.json): **{{label}}**:
+	EnvmapLabelOnly = "envmap.label_only"
+	// EnvmapListSeparator (envmap.json): ;
+	EnvmapListSeparator = "envmap.list_separator"
+	// EnvmapLoginNone (envmap.json): No sign-in
+	EnvmapLoginNone = "envmap.login.none"
+	// EnvmapLoginPassword (envmap.json): A password
+	EnvmapLoginPassword = "envmap.login.password"
+	// EnvmapLoginSshCert (envmap.json): An SSH certificate
+	EnvmapLoginSshCert = "envmap.login.ssh_cert"
+	// EnvmapLoginSshKey (envmap.json): An SSH key
+	EnvmapLoginSshKey = "envmap.login.ssh_key"
+	// EnvmapNameSeparator (envmap.json): ,
+	EnvmapNameSeparator = "envmap.name_separator"
+	// EnvmapPageForbidden (envmap.json): This is production. Never connect to it, not even to read; this page g…
+	EnvmapPageForbidden = "envmap.page.forbidden"
+	// EnvmapPageNotGranted (envmap.json): The AI is not given access to this environment for now. Do not try to …
+	EnvmapPageNotGranted = "envmap.page.not_granted"
+	// EnvmapPageNotInMap (envmap.json): This environment's own description is not in your map; only its server…
+	EnvmapPageNotInMap = "envmap.page.not_in_map"
+	// EnvmapReferences (envmap.json): The details of each environment are in references/: read the page of t…
+	EnvmapReferences = "envmap.references"
+	// EnvmapRulesHeading (envmap.json): Rules for every environment:
+	EnvmapRulesHeading = "envmap.rules.heading"
+	// EnvmapRulesProduction (envmap.json): Never connect to a production environment, not even to read. To change…
+	EnvmapRulesProduction = "envmap.rules.production"
+	// EnvmapRulesRefused (envmap.json): When a tool answers that it refused, tell the person the reason as it …
+	EnvmapRulesRefused = "envmap.rules.refused"
+	// EnvmapRulesSecrets (envmap.json): When a password or key is needed, tell the person to set it; never ask…
+	EnvmapRulesSecrets = "envmap.rules.secrets"
+	// EnvmapRulesTools (envmap.json): Reach databases and servers only through the MCP tools {{product}} gav…
+	EnvmapRulesTools = "envmap.rules.tools"
+	// EnvmapSecretRef (envmap.json): the secret {{name}}
+	EnvmapSecretRef = "envmap.secret_ref"
+	// EnvmapSectionAccounts (envmap.json): Shared accounts
+	EnvmapSectionAccounts = "envmap.section.accounts"
+	// EnvmapSectionDatabases (envmap.json): Databases
+	EnvmapSectionDatabases = "envmap.section.databases"
+	// EnvmapSectionDepends (envmap.json): Depends on
+	EnvmapSectionDepends = "envmap.section.depends"
+	// EnvmapSectionRules (envmap.json): Rules
+	EnvmapSectionRules = "envmap.section.rules"
+	// EnvmapSectionServers (envmap.json): Servers
+	EnvmapSectionServers = "envmap.section.servers"
+	// EnvmapSectionUrls (envmap.json): Addresses
+	EnvmapSectionUrls = "envmap.section.urls"
+	// EnvmapTableAccess (envmap.json): What you can do
+	EnvmapTableAccess = "envmap.table.access"
+	// EnvmapTableEnv (envmap.json): Environment
+	EnvmapTableEnv = "envmap.table.env"
+	// EnvmapTableSummary (envmap.json): In short
+	EnvmapTableSummary = "envmap.table.summary"
+	// EnvmapTableTier (envmap.json): Tier
+	EnvmapTableTier = "envmap.table.tier"
+	// EnvmapTierDev (envmap.json): Development
+	EnvmapTierDev = "envmap.tier.dev"
+	// EnvmapTierProd (envmap.json): Production
+	EnvmapTierProd = "envmap.tier.prod"
+	// EnvmapTierStaging (envmap.json): Staging
+	EnvmapTierStaging = "envmap.tier.staging"
+	// EnvmapTierTest (envmap.json): Test
+	EnvmapTierTest = "envmap.tier.test"
+	// EnvmapTierUnknown (envmap.json): Unknown (treated as production)
+	EnvmapTierUnknown = "envmap.tier.unknown"
+	// EnvmapTitle (envmap.json): Environment map (generated by {{product}}; do not edit)
+	EnvmapTitle = "envmap.title"
 	// ErrorArgCount (cli.json): "{{command}}" takes exactly {{count}} arguments, but got {{got}}.
 	ErrorArgCount = "error.arg_count"
 	// ErrorBadFlag (cli.json): Invalid option: {{detail}}

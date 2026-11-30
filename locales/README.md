@@ -12,6 +12,7 @@ One directory per language, named by its BCP 47 tag (`en`, `zh-CN`, later `zh-TW
 | `catalog.json` | What the resource kinds say about a resource, such as why it arrives in another form; the command line and the console show the same sentence |
 | `check.json` | The findings of the check rules; `rgd check` and the console show the same sentence |
 | `cli.json` | The command-line program |
+| `envmap.json` | The environment map, the skill written for the AI; in the repository's language (`locale` in `rigdepot.yaml`), not the person's |
 | `server.json` | Notifications and emails the server sends |
 | `web.json` | The web console |
 

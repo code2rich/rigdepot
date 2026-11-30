@@ -18,6 +18,7 @@ var sharedPackages = []string{
 	"internal/repoformat",
 	"internal/bundle",
 	"internal/check",
+	"internal/envmap",
 	"internal/gitrepo",
 	"internal/testenv",
 }
