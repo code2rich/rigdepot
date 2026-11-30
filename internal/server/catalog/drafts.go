@@ -443,7 +443,7 @@ func (s *Service) ImportRepo(ctx context.Context, a access.Actor, src ImportSour
 			return res, fmt.Errorf("catalog: defining the repository's secrets: %w", err)
 		}
 	}
-	cs, err := s.checkRepo(ctx, repo, nil)
+	cs, err := s.checkRepo(ctx, repo, false, nil)
 	if err != nil {
 		return res, err
 	}
@@ -593,7 +593,7 @@ func (s *Service) single(ctx context.Context, k kind.Kind, code string, es []ent
 	if err != nil {
 		return candidate{}, err
 	}
-	cs, err := s.checkRepo(ctx, repo, peers)
+	cs, err := s.checkRepo(ctx, repo, true, peers)
 	if err != nil {
 		return candidate{}, err
 	}

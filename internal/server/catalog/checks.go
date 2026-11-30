@@ -38,11 +38,12 @@ func references(spec kind.Spec) []string {
 
 // checkRepo checks every resource of a repository the way rgd check does (internal/cli,
 // runChecks): the same engine and rules, the resources of the repository as each other's
-// peers (plus extra, for a resource that comes alone), a refused resource as must-fix findings
-// of the structure rule (check.Refused), the reader's notices about a resource's files as
-// advisory findings of it, and the findings' identifiers from check.FindingIDs. Only the
-// rendering differs.
-func (s *Service) checkRepo(ctx context.Context, repo *repoformat.Repo, extra extcheck.Peers) ([]candidate, error) {
+// peers, a refused resource as must-fix findings of the structure rule (check.Refused), the
+// reader's notices about a resource's files as advisory findings of it, and the findings'
+// identifiers from check.FindingIDs. Only the rendering differs. A resource that comes alone
+// (an upload, alone) is in a repository made up around it: it also has extra as its peers, and
+// it is checked without what a repository declares.
+func (s *Service) checkRepo(ctx context.Context, repo *repoformat.Repo, alone bool, extra extcheck.Peers) ([]candidate, error) {
 	engine, err := s.checker()
 	if err != nil {
 		return nil, err
@@ -62,6 +63,11 @@ func (s *Service) checkRepo(ctx context.Context, repo *repoformat.Repo, extra ex
 	}
 	var items []*item
 	for _, l := range located {
+		if alone {
+			// The repository is one made up around an upload: what it declares is not the
+			// author's, so rules that need a repository have nothing to go on.
+			l.Repo = extcheck.Repo{}
+		}
 		peers := append(check.PeersOf(all, l.Ref), extra...)
 		peers = slices.DeleteFunc(peers, func(p extcheck.Peer) bool { return p.Ref.Code == l.Ref.Code })
 		r, err := engine.Check(ctx, l.Resource, peers)

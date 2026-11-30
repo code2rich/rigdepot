@@ -47,7 +47,10 @@ func Main(m *testing.M) {
 // There must be at least one sample on each side. A sample is a directory laid out as a small
 // resource repository (skills/<code>/…, mcp/<code>.yaml, …); every resource in it of a kind the
 // rule applies to is checked, with the sample's other resources as its peers, and at least one
-// must be of such a kind.
+// must be of such a kind. Environments, servers and databases among the peers carry their
+// environment-map entries (Peer.Map), read from their files. A sample with a rigdepot.yaml is
+// checked as a repository (Input.Repo); one without is checked as if each resource were on its
+// own.
 func Run(t *testing.T, r check.Rule, dir string) {
 	t.Helper()
 	samples, err := listSamples(dir)

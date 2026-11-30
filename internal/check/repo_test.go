@@ -46,11 +46,27 @@ func (fileKind) Schema() []byte                                     { return []b
 func (fileKind) Forms() []kind.Form                                 { return nil }
 func (fileKind) Parse(ref resource.Ref, _ fs.FS) (kind.Spec, error) { return ref, nil }
 
+// envKind stands in for the environment kind: its Spec implements kind.Mapper.
+type envKind struct{}
+
+type envSpec struct{ entry kind.MapEntry }
+
+func (s envSpec) MapEntry() kind.MapEntry { return s.entry }
+
+func (envKind) ID() string          { return resource.KindEnv }
+func (envKind) Layout() kind.Layout { return kind.Layout{Dir: "envs", File: true, Ext: ".yaml"} }
+func (envKind) Schema() []byte      { return []byte(`{"type":"object","required":["meta"]}`) }
+func (envKind) Forms() []kind.Form  { return nil }
+func (envKind) Parse(ref resource.Ref, _ fs.FS) (kind.Spec, error) {
+	return envSpec{kind.MapEntry{Kind: resource.KindEnv, Code: ref.Code, Env: &kind.EnvEntry{Tier: resource.TierProd}}}, nil
+}
+
 func readRepo(t *testing.T, files fstest.MapFS) *repoformat.Repo {
 	t.Helper()
 	kinds := kind.NewRegistry()
 	kinds.Register(dirKind{})
 	kinds.Register(fileKind{})
+	kinds.Register(envKind{})
 	repo, err := repoformat.Read(files, repoformat.Options{Kinds: kinds})
 	if err != nil {
 		t.Fatal(err)
@@ -100,6 +116,47 @@ func TestFromRepoGivesTheEngineEveryFileAndTheEffectiveMetadata(t *testing.T) {
 	}
 	if string(located[0].Files["jira.yaml"]) != "meta:\n  name: Jira\n" {
 		t.Errorf("single-file resource: %v", located[0].Files)
+	}
+}
+
+// The environment rules compare a resource with the environments, servers and databases of its
+// repository: each carries its map entry, from the kind, to the peers, and every resource carries
+// what the repository declares.
+func TestFromRepoCarriesMapEntriesAndTheRepository(t *testing.T) {
+	files := fstest.MapFS{
+		"rigdepot.yaml":       file("schema: 1\nrequires:\n  rgd: \">=0.2.0\"\n"),
+		"envs/shop-prod.yaml": file("meta:\n  name: Shop production\n"),
+		"mcp/jira.yaml":       file("meta:\n  name: Jira\n"),
+	}
+	repo := readRepo(t, files)
+	if len(repo.Failed) > 0 || len(repo.Notices) > 0 {
+		t.Fatalf("the repository did not read: %+v %+v", repo.Failed, repo.Notices)
+	}
+	located, err := FromRepo(repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	all := make([]Resource, len(located))
+	for i, l := range located {
+		all[i] = l.Resource
+		if want := (extcheck.Repo{Known: true, RequiresRGD: ">=0.2.0"}); !reflect.DeepEqual(l.Repo, want) {
+			t.Errorf("%s: Repo = %+v, want %+v", l.Ref, l.Repo, want)
+		}
+	}
+	peers := PeersOf(all, resource.Ref{Kind: resource.KindMCP, Code: "jira"})
+	if len(peers) != 1 || peers[0].Map == nil || peers[0].Map.Env == nil || peers[0].Map.Env.Tier != resource.TierProd {
+		t.Fatalf("the MCP server's peers = %+v, want the production environment with its map entry", peers)
+	}
+	peers = PeersOf(all, resource.Ref{Kind: resource.KindEnv, Code: "shop-prod"})
+	if len(peers) != 1 || peers[0].Map != nil {
+		t.Errorf("the environment's peers = %+v; an MCP server has no map entry", peers)
+	}
+	in, err := NewInput(all[1], peers)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !in.Repo.Known || in.Repo.RequiresRGD != ">=0.2.0" {
+		t.Errorf("a rule sees Repo = %+v", in.Repo)
 	}
 }
 

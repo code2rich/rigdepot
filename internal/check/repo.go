@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	extcheck "github.com/code2rich/rigdepot/ext/check"
+	"github.com/code2rich/rigdepot/ext/kind"
 	"github.com/code2rich/rigdepot/internal/i18n/msg"
 	"github.com/code2rich/rigdepot/internal/repoformat"
 )
@@ -50,8 +51,10 @@ type Located struct {
 
 // FromRepo returns the resources the reader accepted, as the engine takes them, in the
 // repository's order. Their metadata is the effective one: the repository's defaults filled in,
-// as the resource would be published.
+// as the resource would be published. Each carries what the repository declares (RepoOf) and,
+// for a kind that implements kind.Mapper, its entry in the environment map.
 func FromRepo(repo *repoformat.Repo) ([]Located, error) {
+	declared := RepoOf(repo.Config)
 	out := make([]Located, 0, len(repo.Resources))
 	for _, r := range repo.Resources {
 		files := map[string][]byte{}
@@ -66,9 +69,19 @@ func FromRepo(repo *repoformat.Repo) ([]Located, error) {
 		if err != nil {
 			return nil, fmt.Errorf("check: %s: %w", r.Path, err)
 		}
-		out = append(out, Located{Path: r.Path, Resource: Resource{Ref: r.Ref, Meta: r.Effective, Files: files}})
+		res := Resource{Ref: r.Ref, Meta: r.Effective, Files: files, Repo: declared}
+		if m, ok := r.Spec.(kind.Mapper); ok {
+			e := m.MapEntry()
+			res.Map = &e
+		}
+		out = append(out, Located{Path: r.Path, Resource: res})
 	}
 	return out, nil
+}
+
+// RepoOf returns what rules need to know of a repository's rigdepot.yaml.
+func RepoOf(cfg repoformat.Config) extcheck.Repo {
+	return extcheck.Repo{Known: true, RequiresRGD: cfg.Requires.RGD}
 }
 
 // Refused is the result of checking a resource the reader refused: no rule ran, and every

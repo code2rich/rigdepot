@@ -28,6 +28,7 @@ import (
 
 	"go.yaml.in/yaml/v4"
 
+	extcheck "github.com/code2rich/rigdepot/ext/check"
 	"github.com/code2rich/rigdepot/ext/resource"
 	"github.com/code2rich/rigdepot/internal/check"
 )
@@ -54,7 +55,16 @@ var layout = []struct {
 // Metadata is read from meta.yaml for directory-shaped kinds and from the "meta" key for
 // single-file kinds. Metadata that cannot be parsed is left empty: the files are still all
 // there for the rules to judge. An error means the directory itself could not be read.
+//
+// When the sample has a rigdepot.yaml, every resource carries what it declares, as
+// check.FromRepo gives it; without one, the resources are checked as if on their own. An
+// environment, a server or a database also carries its environment-map entry, read from its
+// file (see mapEntry).
 func Load(fsys fs.FS) ([]check.Resource, error) {
+	declared, err := loadConfig(fsys)
+	if err != nil {
+		return nil, err
+	}
 	var out []check.Resource
 	for _, l := range layout {
 		entries, err := fs.ReadDir(fsys, l.dir)
@@ -81,10 +91,32 @@ func Load(fsys fs.FS) ([]check.Resource, error) {
 			if err != nil {
 				return nil, err
 			}
+			res.Repo = declared
 			out = append(out, res)
 		}
 	}
 	return out, nil
+}
+
+// loadConfig reads what rules need from the sample's rigdepot.yaml: the zero value when there is
+// none, and when it cannot be parsed.
+func loadConfig(fsys fs.FS) (extcheck.Repo, error) {
+	data, err := fs.ReadFile(fsys, "rigdepot.yaml")
+	if errors.Is(err, fs.ErrNotExist) {
+		return extcheck.Repo{}, nil
+	}
+	if err != nil {
+		return extcheck.Repo{}, err
+	}
+	var cfg struct {
+		Requires struct {
+			RGD string `yaml:"rgd"`
+		} `yaml:"requires"`
+	}
+	if yaml.Unmarshal(data, &cfg) != nil {
+		return extcheck.Repo{}, nil
+	}
+	return extcheck.Repo{Known: true, RequiresRGD: cfg.Requires.RGD}, nil
 }
 
 func loadDir(fsys fs.FS, kind, dir, code string) (check.Resource, error) {
@@ -122,6 +154,7 @@ func loadFile(fsys fs.FS, kind, file, code string) (check.Resource, error) {
 		Files: map[string][]byte{path.Base(file): data},
 	}
 	res.Meta, _ = parseMeta(data, true)
+	res.Map = mapEntry(res.Ref, res.Meta, data)
 	return res, nil
 }
 

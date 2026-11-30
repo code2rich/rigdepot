@@ -148,7 +148,7 @@ func TestRulesSeeOnlyTheResourceInMemory(t *testing.T) {
 	for i := range typ.NumField() {
 		fields = append(fields, typ.Field(i).Name)
 	}
-	if !slices.Equal(fields, []string{"Ref", "Meta", "Files", "Peers"}) {
+	if !slices.Equal(fields, []string{"Ref", "Meta", "Files", "Peers", "Repo"}) {
 		t.Errorf("check.Input has the fields %v; anything new there is something every rule can reach", fields)
 	}
 }

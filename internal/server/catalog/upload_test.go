@@ -11,10 +11,14 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
+	extcheck "github.com/code2rich/rigdepot/ext/check"
 	"github.com/code2rich/rigdepot/ext/resource"
+	"github.com/code2rich/rigdepot/internal/server/access"
 	"github.com/code2rich/rigdepot/internal/server/catalog"
+	"github.com/code2rich/rigdepot/internal/server/catalog/catalogtest"
 )
 
 type member struct {
@@ -216,4 +220,50 @@ func TestRegisterAnMCPServerOnTheWeb(t *testing.T) {
 	}
 	_, err = f.svc.PutDefinition(ctx, f.as("owner"), "jira", "skill", meta, def, &etag)
 	mustErr(t, err, catalog.ErrInvalid) // a skill is not one document
+}
+
+// knownRepo reports, on every skill, whether it was checked with what a repository declares.
+type knownRepo struct{}
+
+func (knownRepo) ID() string                  { return "repo" }
+func (knownRepo) Severity() extcheck.Severity { return extcheck.Advisory }
+func (knownRepo) Applies(kind string) bool    { return kind == resource.KindSkill }
+func (knownRepo) Check(_ context.Context, in extcheck.Input) ([]extcheck.Finding, error) {
+	if !in.Repo.Known {
+		return nil, nil
+	}
+	return []extcheck.Finding{{Severity: extcheck.Advisory, Message: "check.repo.known", Params: map[string]any{"rgd": in.Repo.RequiresRGD}}}, nil
+}
+
+// An upload is read as a repository made up around it; what that repository "declares" is not
+// the author's, so a rule sees no repository. An import is the author's repository.
+func TestAnUploadIsCheckedWithoutARepository(t *testing.T) {
+	ctx := context.Background()
+	f := newSQLite(t)
+	svc, err := catalog.New(f.db, f.acc, catalog.Options{Auditor: f.log, Kinds: catalogtest.Kinds(),
+		Rules: extcheck.Ruleset{Version: 1, Rules: []extcheck.Rule{knownRepo{}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	up, err := svc.Upload(ctx, f.as("admin"), "unit-testing", "skill", zipOf(t, skillMembers("")), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := len(up.Draft.Checks.Findings); n != 0 {
+		t.Errorf("the upload was checked with a repository: %+v", up.Draft.Checks.Findings)
+	}
+	files := map[string]string{"rigdepot.yaml": config + "requires: {rgd: \">=0.1.0\"}\n"}
+	for _, m := range skillMembers("skills/release-notes/") {
+		files[m.name] = strings.ReplaceAll(m.data, "unit-testing", "release-notes")
+	}
+	if _, err := svc.ImportRepo(ctx, access.System, catalog.ImportSource{SourceID: f.source, Commit: "c1"}, f.repo(files)); err != nil {
+		t.Fatal(err)
+	}
+	d, err := svc.Draft(ctx, f.as("admin"), "release-notes")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fs := d.Checks.Findings; len(fs) != 1 || fs[0].Params["rgd"] != ">=0.1.0" {
+		t.Errorf("the import was not checked with its repository: %+v", fs)
+	}
 }

@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	extcheck "github.com/code2rich/rigdepot/ext/check"
+	"github.com/code2rich/rigdepot/ext/kind"
 	"github.com/code2rich/rigdepot/ext/resource"
 )
 
@@ -33,6 +34,13 @@ type Resource struct {
 	// its content, laid out as resource.Bundle.Files describes. Directories are implied by the
 	// paths; there are no entries for them.
 	Files map[string][]byte
+	// Repo is what the resource's repository declares for all its resources; the zero value
+	// when it is checked on its own.
+	Repo extcheck.Repo
+	// Map is the resource's entry in the environment map when its kind implements kind.Mapper
+	// (an environment, a server or a database), and nil otherwise. The rules see it as the
+	// Peer.Map of this resource when they check the others.
+	Map *kind.MapEntry
 }
 
 // Result is what one rule set found in one resource.
@@ -218,15 +226,16 @@ func lineCount(data []byte) int {
 	return n
 }
 
-// NewInput returns what a rule receives for the resource: its files as an in-memory, read-only
-// file system and nothing else. It fails when a path is not a valid relative path with forward
-// slashes, or when a file's path is also used as a directory.
+// NewInput returns what a rule receives for the resource: its metadata, its files as an
+// in-memory, read-only file system, what its repository declares, and the peers. It fails when a
+// path is not a valid relative path with forward slashes, or when a file's path is also used as a
+// directory.
 func NewInput(res Resource, peers extcheck.Peers) (extcheck.Input, error) {
 	files, err := newMemFS(res.Files)
 	if err != nil {
 		return extcheck.Input{}, fmt.Errorf("check %s: %w", res.Ref, err)
 	}
-	return extcheck.Input{Ref: res.Ref, Meta: res.Meta, Files: files, Peers: peers}, nil
+	return extcheck.Input{Ref: res.Ref, Meta: res.Meta, Files: files, Peers: peers, Repo: res.Repo}, nil
 }
 
 // PeersOf describes every resource in all except the one with the given code, as peers of it.
@@ -236,7 +245,7 @@ func PeersOf(all []Resource, self resource.Ref) extcheck.Peers {
 		if res.Ref.Code == self.Code {
 			continue
 		}
-		peers = append(peers, extcheck.Peer{Ref: res.Ref, Meta: res.Meta, Description: Description(res)})
+		peers = append(peers, extcheck.Peer{Ref: res.Ref, Meta: res.Meta, Description: Description(res), Map: res.Map})
 	}
 	return peers
 }

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io/fs"
 
+	"github.com/code2rich/rigdepot/ext/kind"
 	"github.com/code2rich/rigdepot/ext/resource"
 )
 
@@ -89,6 +90,22 @@ type Input struct {
 	// the other resources of the repository, which would be published together. It is empty
 	// when a resource is checked on its own; a rule that needs peers then has nothing to report.
 	Peers Peers
+	// Repo is what the resource's repository declares for all its resources. It is the zero
+	// value when the resource is checked without its repository, such as one registered on the
+	// web; a rule that needs it then has nothing to report.
+	Repo Repo
+}
+
+// Repo is what a repository's rigdepot.yaml says that rules need to know, beyond the resource
+// itself.
+type Repo struct {
+	// Known is true when the resource is checked with its repository. It tells "the repository
+	// does not say" from "there is no repository to ask": when it is false, every other field is
+	// empty and means nothing.
+	Known bool
+	// RequiresRGD is the lowest version of the command line the repository says it needs, as
+	// written in requires.rgd (">=0.2.0"); empty when it says none.
+	RequiresRGD string
 }
 
 // Peers describes the resources that are already published where the checked resource would be
@@ -103,6 +120,11 @@ type Peer struct {
 	// Description is the text an AI tool reads to decide whether to use the resource: for a
 	// skill, the description in the front matter of its SKILL.md.
 	Description string
+	// Map is the resource's entry in the environment map, for an environment, a server or a
+	// database (its kind implements kind.Mapper): its tier, hosts and the codes it refers to.
+	// It is nil for other kinds, and also when the entry is not known where the peers come from;
+	// a rule then cannot compare with it and must not guess.
+	Map *kind.MapEntry
 }
 
 // Finding is one problem a rule found.
