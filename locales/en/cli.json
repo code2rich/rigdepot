@@ -163,6 +163,8 @@
   "error.config_write": "Cannot save the local configuration {{path}}: {{detail}}",
   "error.did_you_mean": "Did you mean: {{suggestions}}",
   "error.env_invalid": "The environment variable {{name}} has the value \"{{value}}\", which is not valid: {{reason}}.",
+  "error.home_missing": "Your home directory {{path}} does not exist. {{cli}} writes the AI tools' files there, so it cannot work without it. Create it, or set {{env}} to the home directory you use.",
+  "error.home_not_dir": "Your home directory {{path}} is not a directory. {{cli}} writes the AI tools' files there, so it cannot work without it. Set {{env}} to the home directory you use.",
   "error.internal": "Internal error: {{detail}}. Please report it with the output of \"{{cli}} version\".",
   "error.locked": "Another {{cli}} is changing things on this computer right now. Nothing was changed; try again when it has finished.",
   "error.manifest_unreadable": "The manifest cannot be read, so what {{cli}} wrote before is unknown: {{detail}}. Nothing was changed.",

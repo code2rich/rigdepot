@@ -163,6 +163,8 @@
   "error.config_write": "本机配置 {{path}} 保存失败：{{detail}}",
   "error.did_you_mean": "你要找的是不是：{{suggestions}}",
   "error.env_invalid": "环境变量 {{name}} 的值「{{value}}」不对：{{reason}}。",
+  "error.home_missing": "你的主目录 {{path}} 不存在。{{cli}} 要把 AI 工具的文件写在那里，没有它就没法工作。创建这个目录，或者把 {{env}} 设成你实际使用的主目录。",
+  "error.home_not_dir": "你的主目录 {{path}} 不是目录。{{cli}} 要把 AI 工具的文件写在那里，没有它就没法工作。把 {{env}} 设成你实际使用的主目录。",
   "error.internal": "内部错误：{{detail}}。请连同「{{cli}} version」的输出一起反馈。",
   "error.locked": "另一个 {{cli}} 正在改这台电脑上的东西。什么都没改；等它结束后再试。",
   "error.manifest_unreadable": "读不了清单，不知道 {{cli}} 之前写过什么：{{detail}}。什么都没改。",

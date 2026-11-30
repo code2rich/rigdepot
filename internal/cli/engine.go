@@ -6,6 +6,7 @@ package cli
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -56,6 +57,9 @@ func (a *app) local() (*local, error) {
 	if err != nil || userHome == "" {
 		return nil, a.noHomeError()
 	}
+	if err := a.homeExists(userHome); err != nil {
+		return nil, err
+	}
 	dataPath := a.home
 	if !filepath.IsAbs(dataPath) {
 		if dataPath, err = filepath.Abs(dataPath); err != nil {
@@ -76,6 +80,25 @@ func (a *app) local() (*local, error) {
 		return nil, err
 	}
 	return &local{cfg: cfg, data: data, userHome: userHome, eng: eng}, nil
+}
+
+// homeExists tells the person when their home directory, where every tool's files are written,
+// is missing or is not a directory; otherwise the first look at it fails as an internal error.
+// Any other failure to look at it is left to whatever reads it next.
+func (a *app) homeExists(userHome string) error {
+	env := "HOME"
+	if a.env.GOOS == "windows" {
+		env = "USERPROFILE"
+	}
+	path, name := i18n.V("path", userHome), i18n.V("env", env)
+	fi, err := os.Stat(userHome)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return cliout.Fail(cliout.ExitFailure, "home_missing", a.p.T(msg.ErrorHomeMissing, path, name))
+	case err == nil && !fi.IsDir():
+		return cliout.Fail(cliout.ExitFailure, "home_not_dir", a.p.T(msg.ErrorHomeNotDir, path, name))
+	}
+	return nil
 }
 
 // adapters returns the tools this run knows, in identifier order.
