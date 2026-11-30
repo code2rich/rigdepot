@@ -73,8 +73,11 @@ var (
 	ErrNotWaivable          = &Error{Kind: KindConflict, Code: "check.not_waivable"}
 	ErrPlaintextSecret      = &Error{Kind: KindInvalid, Code: "resource.plaintext_secret"}
 	ErrUnsafePath           = &Error{Kind: KindInvalid, Code: "bundle.unsafe_path"}
-	ErrUnknownFormat        = &Error{Kind: KindUnsupported, Code: "bundle.unknown_format"}
-	ErrTooLarge             = &Error{Kind: KindTooLarge, Code: "request.too_large"}
+	// ErrPersonalEnvNotDev: an environment in the "me" scope that is not of tier dev, or a
+	// server or database in the "me" scope whose environment is not.
+	ErrPersonalEnvNotDev = &Error{Kind: KindInvalid, Code: "resource.personal_env_not_dev"}
+	ErrUnknownFormat     = &Error{Kind: KindUnsupported, Code: "bundle.unknown_format"}
+	ErrTooLarge          = &Error{Kind: KindTooLarge, Code: "request.too_large"}
 	// ErrCodeTaken: an import found a resource with the same code that comes from elsewhere
 	// (another repository, an upload, the web).
 	ErrCodeTaken = &Error{Kind: KindConflict, Code: "resource.code_taken"}

@@ -22,6 +22,15 @@
 // is a permission boundary, and a workflow in the organisation's scope cannot hand out a
 // product's resources to people outside it.
 //
+// # Environment map
+//
+// EnvMap is the environments, servers and databases a person sees (the same visibility as the
+// catalog), with what they can do with each (internal/envmap.Resolve): GET /me/envmap. A
+// server's or database's tier is its environment's even when the person does not see that
+// environment; without a published environment it counts as production. A database's channels
+// are the MCP servers the person sees that are bound to it; the secrets they need that the
+// person has not set make it "needs_secret".
+//
 // # Bundles
 //
 // A bundle is handed out (Bundle) only to someone who sees a published resource that has a

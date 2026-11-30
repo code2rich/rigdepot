@@ -9,6 +9,7 @@ import (
 	"time"
 
 	extcheck "github.com/code2rich/rigdepot/ext/check"
+	"github.com/code2rich/rigdepot/ext/kind"
 	"github.com/code2rich/rigdepot/ext/resource"
 )
 
@@ -54,6 +55,15 @@ type Meta struct {
 	// References are the codes of the resources this one uses (a workflow's steps, an agent's
 	// bindings).
 	References []string `json:"references,omitempty"`
+	// Map is the resource's entry of the environment map (kind.Mapper): set for an
+	// environment, a server and a database, nil for every other kind. It is what the published
+	// peers of a resource checked on its own (Input.Peers) and GET /me/envmap are made of, so
+	// neither has to unpack bundles.
+	Map *kind.MapEntry `json:"map,omitempty"`
+	// Env and Database are what an MCP server is bound to (kind.Connector): the environment whose
+	// tier guards it and the database it is the channel of. Empty when it is not bound.
+	Env      string `json:"env,omitempty"`
+	Database string `json:"database,omitempty"`
 }
 
 // The fields a platform override can set (contract: OverridableField).

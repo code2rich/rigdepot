@@ -51,6 +51,21 @@
 // SourcesRewrapper moves it to a new master key. Deleting a source keeps the resources it
 // brought (their source becomes empty); the next source that has them takes them over.
 //
+// A resource that comes alone (an upload, a registration) is read without the rest of a
+// repository: the codes it refers to are looked up among the published resources instead, with
+// the reader's rules (it is refused when one is missing, or when an MCP server's database is
+// not of its environment), the published resources are its peers, and the rules see the secrets
+// the repositories marked shared (Options.SharedSecrets) as its repository's.
+//
+// # Environments, servers and databases
+//
+// They are resources like the others (imported, registered on the web, versioned, published).
+// Their map entry (kind.Mapper) and what an MCP server is bound to (kind.Connector) are kept in
+// Meta, so that the published peers of a check and the environment map (EnvTiers, and
+// delivery's EnvMap) need no bundle. On the web, a password or key that is not a whole
+// ${secret:NAME} is refused like any plain-text secret, and one in the "me" scope must be, or
+// belong to, a dev environment (ErrPersonalEnvNotDev).
+//
 // # Platform overrides
 //
 // The repository's metadata suggests who gets a resource and how. A field changed on the

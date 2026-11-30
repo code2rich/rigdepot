@@ -316,6 +316,7 @@ secret_defs
   help_url text not null
   created_at bigint not null
   updated_at bigint not null
+  shared boolean not null
 
 secret_values
   user_id text not null pk

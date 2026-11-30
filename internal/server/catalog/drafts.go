@@ -314,6 +314,7 @@ func (s *Service) applyContent(o *op, r resourceRow, m Meta, productIDs map[stri
 	})
 	// What is not overridable comes from the content as it is.
 	eff.Secrets, eff.Tags, eff.I18n, eff.Description, eff.References = m.Secrets, m.Tags, m.I18n, m.Description, m.References
+	eff.Map, eff.Env, eff.Database = m.Map, m.Env, m.Database
 	if eff.Audience == "" {
 		eff.Audience = resource.AudienceRD
 	}
@@ -443,7 +444,7 @@ func (s *Service) ImportRepo(ctx context.Context, a access.Actor, src ImportSour
 			return res, fmt.Errorf("catalog: defining the repository's secrets: %w", err)
 		}
 	}
-	cs, err := s.checkRepo(ctx, repo, false, nil)
+	cs, err := s.checkRepo(ctx, repo, nil, nil)
 	if err != nil {
 		return res, err
 	}
@@ -483,7 +484,9 @@ func (s *Service) ensureStages(ctx context.Context, stages []resource.Stage) err
 // PutDefinition registers a resource of a one-document kind on the web, or replaces its draft:
 // the document is written as it would be in a repository (meta, then the definition) and read
 // and checked like an import. A definition with a secret in plain text is refused and not
-// stored (ErrPlaintextSecret): it would put the secret into the database.
+// stored (ErrPlaintextSecret): it would put the secret into the database. An environment, a
+// server or a database must write every password and key as a whole ${secret:NAME}, and in the
+// "me" scope it must be, or belong to, a dev environment (ErrPersonalEnvNotDev).
 func (s *Service) PutDefinition(ctx context.Context, a access.Actor, code, kindID string, meta resource.Meta, def map[string]any, ifMatch *string) (DraftResult, error) {
 	k, ok := s.lookupKind(kindID)
 	if !ok {
@@ -505,9 +508,12 @@ func (s *Service) PutDefinition(ctx context.Context, a access.Actor, code, kindI
 		return DraftResult{}, err
 	}
 	for _, f := range c.Report.Findings {
-		if f.Rule == secretsRule && f.Severity == extcheck.MustFix {
+		if f.Severity == extcheck.MustFix && (f.Rule == secretsRule || plaintextCredential(c.Ref.Kind, f)) {
 			return DraftResult{}, ErrPlaintextSecret.with(map[string]any{"line": f.Line})
 		}
+	}
+	if err := s.checkPersonal(ctx, c); err != nil {
+		return DraftResult{}, err
 	}
 	return s.saveDraft(ctx, a, draftInput{c: c, origin: OriginWeb, ifMatch: ifMatch, checkIfMatch: true})
 }
@@ -559,6 +565,11 @@ const secretsRule = "secrets"
 // single reads and checks one resource given as archive members, in a repository made for it
 // (syntheticConfig), with the published catalog as its peers. A resource the reader refuses is
 // returned as an error naming every reason.
+//
+// The made-up repository holds this resource alone, so the reader does not look for the
+// resources it refers to (repoformat.Options.Alone); they are looked for among the published
+// ones instead (refIssues), with the same rules as in a repository. The rules see the secrets
+// the server knows to be shared as the repository's (extcheck.Repo.SharedSecrets).
 func (s *Service) single(ctx context.Context, k kind.Kind, code string, es []entry, secrets []string) (candidate, error) {
 	stages, err := knownStages(ctx, s.db)
 	if err != nil {
@@ -585,7 +596,7 @@ func (s *Service) single(ctx context.Context, k kind.Kind, code string, es []ent
 	if err != nil {
 		return candidate{}, unsafe("", string(bundle.RuleNotRelative), err.Error())
 	}
-	repo, err := repoformat.Read(files, repoformat.Options{Kinds: s.kinds, Version: s.ver})
+	repo, err := repoformat.Read(files, repoformat.Options{Kinds: s.kinds, Version: s.ver, Alone: true})
 	if err != nil {
 		return candidate{}, fmt.Errorf("catalog: read an upload: %w", err) // the configuration is ours
 	}
@@ -593,7 +604,11 @@ func (s *Service) single(ctx context.Context, k kind.Kind, code string, es []ent
 	if err != nil {
 		return candidate{}, err
 	}
-	cs, err := s.checkRepo(ctx, repo, true, peers)
+	shared, err := s.sharedSecrets(ctx)
+	if err != nil {
+		return candidate{}, err
+	}
+	cs, err := s.checkRepo(ctx, repo, &extcheck.Repo{SharedSecrets: shared}, peers)
 	if err != nil {
 		return candidate{}, err
 	}
@@ -603,6 +618,9 @@ func (s *Service) single(ctx context.Context, k kind.Kind, code string, es []ent
 	}
 	c := cs[i]
 	if !c.Refused {
+		if fields := refIssues(c, peers); len(fields) > 0 {
+			return candidate{}, &Error{Kind: KindInvalid, Code: ErrInvalid.Code, Fields: fields}
+		}
 		return c, nil
 	}
 	e := &Error{Kind: KindInvalid, Code: ErrInvalid.Code}
@@ -642,7 +660,7 @@ func (s *Service) publishedPeers(ctx context.Context) (extcheck.Peers, error) {
 		if err := json.Unmarshal([]byte(meta), &m); err != nil {
 			return nil, err
 		}
-		p.Meta, p.Description = m.Meta, m.Description
+		p.Meta, p.Description, p.Map = m.Meta, m.Description, m.Map
 		out = append(out, p)
 	}
 	return out, rows.Err()

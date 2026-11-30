@@ -76,6 +76,9 @@ var catalogDetails = map[string]string{
 	"bundle.unsafe_path":        "The archive breaks a path safety rule.",
 	"bundle.unknown_format":     "Upload a zip, tar or tar.gz archive.",
 	"request.too_large":         "The upload is over the size limit.",
+
+	// Environments (ENV1-22).
+	"resource.personal_env_not_dev": "Only a dev environment, and its servers and databases, can be personal (the me scope).",
 }
 
 var catalogStatus = map[catalog.Kind]int{

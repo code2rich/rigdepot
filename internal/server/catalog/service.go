@@ -54,6 +54,11 @@ type Options struct {
 	// server's assembly points it at the secrets domain, which catalog may not import. Nil
 	// drops the definitions.
 	DefineSecrets func(ctx context.Context, defs map[string]repoformat.Secret) error
+	// SharedSecrets returns the names of the secrets a repository marked "shared: true", the
+	// credentials of environments' accounts: a resource registered on the web or uploaded is
+	// checked with them as its repository's (extcheck.Repo.SharedSecrets), as it would be in the
+	// repository. The server's assembly points it at the secrets domain. Nil: none is shared.
+	SharedSecrets func(ctx context.Context) ([]string, error)
 	// AllowLocalSources accepts local paths and file:// addresses as sources. Only tests set
 	// it: otherwise an administrator could make the server read its own disk.
 	AllowLocalSources bool
@@ -64,6 +69,7 @@ type Options struct {
 type Service struct {
 	db            *dbx.DB
 	defineSecrets func(ctx context.Context, defs map[string]repoformat.Secret) error
+	shared        func(ctx context.Context) ([]string, error)
 	access        *access.Service
 	audit         Auditor
 	events        Events
@@ -92,7 +98,8 @@ func New(db *dbx.DB, acc *access.Service, o Options) (*Service, error) {
 		o.Now = time.Now
 	}
 	s := &Service{db: db, access: acc, audit: o.Auditor, events: o.Events, kinds: o.Kinds, rules: o.Rules, ver: o.Version, now: o.Now,
-		keys: o.Keys, pullTrigger: o.PullNow, allowLocal: o.AllowLocalSources, defineSecrets: o.DefineSecrets}
+		keys: o.Keys, pullTrigger: o.PullNow, allowLocal: o.AllowLocalSources, defineSecrets: o.DefineSecrets,
+		shared: o.SharedSecrets}
 	// A program without a rule set (built without builtin/all) still serves what is
 	// published; it cannot take new content, because nothing could be checked.
 	s.engine, s.engineErr = check.New(o.Rules)

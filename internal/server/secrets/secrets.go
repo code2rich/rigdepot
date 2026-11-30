@@ -90,6 +90,9 @@ type Def struct {
 	Name  string
 	Label string // what it is, for people; "" when nobody described it
 	Howto string // where to get one
+	// Shared: rigdepot.yaml marks it "shared: true", a credential of an environment's account
+	// that a maintainer enters once. Only recorded for now, for the checks (Shared).
+	Shared bool
 }
 
 // Value is what may be said about a person's value: never the value.
@@ -147,7 +150,8 @@ func secretObject(name string) audit.Object {
 	return audit.Object{Kind: "secret", ID: name, Label: name}
 }
 
-// Define records definitions, replacing the label and instructions of names that have them.
+// Define records definitions, replacing the label, the instructions and whether it is shared of
+// names that have them.
 func (s *Service) Define(ctx context.Context, defs []Def) error {
 	return s.db.InTx(ctx, func(tx *dbx.Tx) error {
 		now := dbx.Millis(s.now())
@@ -155,14 +159,33 @@ func (s *Service) Define(ctx context.Context, defs []Def) error {
 			if !resource.ValidSecretName(d.Name) {
 				return fmt.Errorf("%w: %q", ErrInvalidName, d.Name)
 			}
-			if _, err := tx.ExecContext(ctx, `INSERT INTO secret_defs (name, display_name, help_url, created_at, updated_at) VALUES (?, ?, ?, ?, ?)
-				ON CONFLICT (name) DO UPDATE SET display_name = excluded.display_name, help_url = excluded.help_url, updated_at = excluded.updated_at`,
-				d.Name, d.Label, d.Howto, now, now); err != nil {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO secret_defs (name, display_name, help_url, shared, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+				ON CONFLICT (name) DO UPDATE SET display_name = excluded.display_name, help_url = excluded.help_url, shared = excluded.shared,
+					updated_at = excluded.updated_at`,
+				d.Name, d.Label, d.Howto, d.Shared, now, now); err != nil {
 				return err
 			}
 		}
 		return nil
 	})
+}
+
+// Shared returns the names of the secrets defined as shared, sorted.
+func (s *Service) Shared(ctx context.Context) ([]string, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT name FROM secret_defs WHERE shared = TRUE ORDER BY name`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []string{}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		out = append(out, name)
+	}
+	return out, rows.Err()
 }
 
 // ensureDefs defines the names that are not defined yet, with empty labels.

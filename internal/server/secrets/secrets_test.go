@@ -13,6 +13,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -366,5 +367,27 @@ func TestDefinitionsAndUse(t *testing.T) {
 	}
 	if err := f.s.UseSecrets(ctx, "r1", []string{"lower"}); !errors.Is(err, secrets.ErrInvalidName) {
 		t.Errorf("bad name: %v", err)
+	}
+}
+
+// Which secrets are shared is what the latest definition said; a secret only used by a resource
+// is not.
+func TestSharedSecrets(t *testing.T) {
+	f := setup(t, nil)
+	ctx := context.Background()
+	if got, err := f.s.Shared(ctx); err != nil || len(got) != 0 {
+		t.Fatalf("nothing defined: %v %v", got, err)
+	}
+	if err := f.s.Define(ctx, []secrets.Def{{Name: "SHOP_DB_RO", Shared: true}, {Name: "PAY_DB_RO", Shared: true}, {Name: "JIRA_API_TOKEN"}}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := f.s.Shared(ctx); err != nil || !slices.Equal(got, []string{"PAY_DB_RO", "SHOP_DB_RO"}) {
+		t.Errorf("shared: %v %v", got, err)
+	}
+	if err := f.s.Define(ctx, []secrets.Def{{Name: "PAY_DB_RO", Label: "Payments"}}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := f.s.Shared(ctx); err != nil || !slices.Equal(got, []string{"SHOP_DB_RO"}) {
+		t.Errorf("after PAY_DB_RO was no longer shared: %v %v", got, err)
 	}
 }

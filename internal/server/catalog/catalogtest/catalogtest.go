@@ -4,8 +4,9 @@
 // Package catalogtest gives the catalog's tests resource kinds and check rules. The real ones
 // live in builtin/, which the core must not import; these do the least a kind or a rule does,
 // in the same shapes: a directory kind (skills/<code>/ with a SKILL.md), a one-document kind
-// that refers to secrets (mcp/<code>.yaml) and one that refers to other resources
-// (workflows/<code>.yaml).
+// that refers to secrets and may be bound to an environment and a database (mcp/<code>.yaml), one
+// that refers to other resources (workflows/<code>.yaml), and the three kinds of the environment
+// map (envs/, servers/ and databases/<code>.yaml), whose Specs are kind.Mapper.
 package catalogtest
 
 import (
@@ -23,12 +24,15 @@ import (
 	"github.com/code2rich/rigdepot/ext/resource"
 )
 
-// Kinds returns a registry with the three test kinds.
+// Kinds returns a registry with the test kinds.
 func Kinds() *kind.Registry {
 	r := kind.NewRegistry()
 	r.Register(skill{})
 	r.Register(mcp{})
 	r.Register(workflow{})
+	r.Register(env{})
+	r.Register(server{})
+	r.Register(database{})
 	return r
 }
 
@@ -55,9 +59,28 @@ var secretRef = regexp.MustCompile(`\$\{secret:([A-Z][A-Z0-9_]+)\}`)
 
 type mcp struct{}
 
-type mcpSpec struct{ secrets []string }
+type mcpSpec struct {
+	secrets       []string
+	env, database string
+}
 
 func (s mcpSpec) Secrets() []string { return s.secrets }
+
+// Connection says what the server is bound to (kind.Connector); nothing else is needed here.
+func (s mcpSpec) Connection() kind.Connection {
+	return kind.Connection{Transport: "stdio", Environment: s.env, Database: s.database}
+}
+
+// Refs lists the environment and the database it is bound to (kind.Referrer).
+func (s mcpSpec) Refs() []string {
+	var out []string
+	for _, c := range []string{s.env, s.database} {
+		if c != "" {
+			out = append(out, c)
+		}
+	}
+	return out
+}
 
 func (mcp) ID() string          { return resource.KindMCP }
 func (mcp) Layout() kind.Layout { return kind.Layout{Dir: "mcp", File: true, Ext: ".yaml"} }
@@ -75,7 +98,14 @@ func (mcp) Parse(ref resource.Ref, files fs.FS) (kind.Spec, error) {
 		out = append(out, string(m[1]))
 	}
 	slices.Sort(out)
-	return mcpSpec{secrets: slices.Compact(out)}, nil
+	var doc struct {
+		Env      string `yaml:"env"`
+		Database string `yaml:"database"`
+	}
+	if err := yaml.Unmarshal(data, &doc); err != nil {
+		return nil, err
+	}
+	return mcpSpec{secrets: slices.Compact(out), env: doc.Env, database: doc.Database}, nil
 }
 
 type workflow struct{}
@@ -109,6 +139,115 @@ func (workflow) Parse(ref resource.Ref, files fs.FS) (kind.Spec, error) {
 	slices.Sort(s.refs)
 	s.refs = slices.Compact(s.refs)
 	return s, nil
+}
+
+// mapSpec is the Spec of the three kinds of the environment map: its entry, and the codes it
+// refers to.
+type mapSpec struct {
+	entry kind.MapEntry
+	refs  []string
+}
+
+func (s mapSpec) MapEntry() kind.MapEntry { return s.entry }
+func (s mapSpec) Refs() []string          { return s.refs }
+
+// mapDoc is what the environment kinds read: a little of each, enough for the catalog.
+type mapDoc struct {
+	Meta struct {
+		Name    string `yaml:"name"`
+		Summary string `yaml:"summary"`
+	} `yaml:"meta"`
+	Tier    string `yaml:"tier"`
+	Env     string `yaml:"env"`
+	Via     string `yaml:"via"`
+	Host    string `yaml:"host"`
+	Engine  string `yaml:"engine"`
+	Name    string `yaml:"database"`
+	Depends []struct {
+		Env string `yaml:"env"`
+	} `yaml:"depends"`
+	Access struct {
+		Level string `yaml:"level"`
+	} `yaml:"access"`
+}
+
+func readMapDoc(ref resource.Ref, files fs.FS) (mapDoc, error) {
+	var doc mapDoc
+	data, err := fs.ReadFile(files, ref.Code+".yaml")
+	if err != nil {
+		return doc, err
+	}
+	return doc, yaml.Unmarshal(data, &doc)
+}
+
+func codes(cs ...string) []string {
+	var out []string
+	for _, c := range cs {
+		if c != "" && !slices.Contains(out, c) {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+type env struct{}
+
+func (env) ID() string          { return resource.KindEnv }
+func (env) Layout() kind.Layout { return kind.Layout{Dir: "envs", File: true, Ext: ".yaml"} }
+func (env) Schema() []byte {
+	return []byte(`{"type":"object","required":["meta","tier"],"properties":{"tier":{"enum":["dev","test","staging","prod"]}}}`)
+}
+func (env) Forms() []kind.Form { return nil }
+func (env) Parse(ref resource.Ref, files fs.FS) (kind.Spec, error) {
+	doc, err := readMapDoc(ref, files)
+	if err != nil {
+		return nil, err
+	}
+	e := &kind.EnvEntry{Tier: resource.Tier(doc.Tier)}
+	var refs []string
+	for _, d := range doc.Depends {
+		e.Depends = append(e.Depends, kind.EnvDepend{Env: d.Env})
+		refs = append(refs, d.Env)
+	}
+	return mapSpec{entry: kind.MapEntry{Kind: resource.KindEnv, Code: ref.Code, Name: doc.Meta.Name, Summary: doc.Meta.Summary, Env: e},
+		refs: codes(refs...)}, nil
+}
+
+type server struct{}
+
+func (server) ID() string          { return resource.KindServer }
+func (server) Layout() kind.Layout { return kind.Layout{Dir: "servers", File: true, Ext: ".yaml"} }
+func (server) Schema() []byte {
+	return []byte(`{"type":"object","required":["meta","env","host"]}`)
+}
+func (server) Forms() []kind.Form { return nil }
+func (server) Parse(ref resource.Ref, files fs.FS) (kind.Spec, error) {
+	doc, err := readMapDoc(ref, files)
+	if err != nil {
+		return nil, err
+	}
+	e := &kind.ServerEntry{Env: doc.Env, Host: doc.Host, Via: doc.Via, Access: kind.ServerAccess{Level: kind.Level(doc.Access.Level)}}
+	return mapSpec{entry: kind.MapEntry{Kind: resource.KindServer, Code: ref.Code, Name: doc.Meta.Name, Summary: doc.Meta.Summary, Server: e},
+		refs: codes(doc.Env, doc.Via)}, nil
+}
+
+type database struct{}
+
+func (database) ID() string          { return resource.KindDatabase }
+func (database) Layout() kind.Layout { return kind.Layout{Dir: "databases", File: true, Ext: ".yaml"} }
+func (database) Schema() []byte {
+	return []byte(`{"type":"object","required":["meta","env","engine"]}`)
+}
+func (database) Forms() []kind.Form { return nil }
+func (database) Parse(ref resource.Ref, files fs.FS) (kind.Spec, error) {
+	doc, err := readMapDoc(ref, files)
+	if err != nil {
+		return nil, err
+	}
+	e := &kind.DatabaseEntry{Env: doc.Env, Engine: doc.Engine, Host: doc.Host, Database: doc.Name, Via: doc.Via,
+		Access: kind.DatabaseAccess{Level: kind.Level(doc.Access.Level)}}
+	return mapSpec{entry: kind.MapEntry{Kind: resource.KindDatabase, Code: ref.Code, Name: doc.Meta.Name, Summary: doc.Meta.Summary, Database: e},
+		refs: codes(doc.Env, doc.Via)}, nil
 }
 
 type secrets struct{}

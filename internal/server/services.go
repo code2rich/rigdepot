@@ -112,6 +112,15 @@ func (a *App) openServices(ctx context.Context) error {
 			return a.secrets.Define(ctx, secretDefs(defs))
 		}
 	}
+	if co.SharedSecrets == nil {
+		// Which secrets are shared is recorded by the secrets domain (made below) at import.
+		co.SharedSecrets = func(ctx context.Context) ([]string, error) {
+			if a.secrets == nil {
+				return nil, errors.New("the secrets service is not ready")
+			}
+			return a.secrets.Shared(ctx)
+		}
+	}
 	if a.bg != nil {
 		co.Events = a.bg.Events
 		jobs := a.bg.Jobs
@@ -208,7 +217,7 @@ func keyRotationObject(keys *masterkey.Keyring) audit.Object {
 func secretDefs(in map[string]repoformat.Secret) []secrets.Def {
 	out := make([]secrets.Def, 0, len(in))
 	for _, name := range slices.Sorted(maps.Keys(in)) {
-		out = append(out, secrets.Def{Name: name, Label: in[name].Label, Howto: in[name].Howto})
+		out = append(out, secrets.Def{Name: name, Label: in[name].Label, Howto: in[name].Howto, Shared: in[name].Shared})
 	}
 	return out
 }
