@@ -31,6 +31,11 @@
 // are the MCP servers the person sees that are bound to it; the secrets they need that the
 // person has not set make it "needs_secret".
 //
+// A command line before 0.2.0 does not know environments and would install an MCP server bound
+// to one with every tool. For it, the HTTP layer takes out of the desired state the MCP servers
+// bound to an environment of tier test or above, or to one that is not published, with what only
+// they brought along (WithholdGuarded).
+//
 // # Bundles
 //
 // A bundle is handed out (Bundle) only to someone who sees a published resource that has a

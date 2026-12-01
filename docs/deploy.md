@@ -431,7 +431,7 @@ Changes made between the upgrade and going back are lost.
 
 **Several instances (PostgreSQL).** Migrations take a lock: the first instance to start runs them and the others wait. Newer and older instances are not meant to serve at the same time, so during an upgrade keep one instance running.
 
-**The command line.** Upgrade the server first. The server accepts `rgd` of its own version and of the previous minor version; an older `rgd` is refused on sync with exit code 8 and told to upgrade (status and uninstall keep working). *Tool adapters* in the console can raise the minimum version, not lower it below that. People upgrade `rgd` by running the install command again; it never upgrades itself.
+**The command line.** Upgrade the server first. The server accepts `rgd` of its own version and of the previous minor version; an older `rgd` is refused on sync with exit code 8 and told to upgrade (status and uninstall keep working). *Tool adapters* in the console can raise the minimum version, not lower it below that. An `rgd` before 0.2.0 does not know environments: the server does not give it the MCP servers bound to a `test`, `staging` or `prod` environment, and logs which it left out ("withheld from a command line before 0.2.0"); it gets everything else. People upgrade `rgd` by running the install command again; it never upgrades itself.
 
 ## Operations commands
 

@@ -133,3 +133,96 @@ func TestEnvMapWithoutTheEnvironmentIsGuarded(t *testing.T) {
 		}
 	}
 }
+
+// guardedRepo has MCP servers bound to a development, a test and a production environment and
+// one bound to none; the environments and the database are optional, so they come only as what
+// the MCP servers bound to them need.
+func guardedRepo() map[string]string {
+	return map[string]string{
+		"envs/dev-box.yaml":   "meta: {name: Dev box, scope: org, policy: optional}\ntier: dev\n",
+		"envs/shop-test.yaml": "meta: {name: Shop test, scope: shop, policy: optional}\ntier: test\n",
+		"envs/shop-prod.yaml": "meta: {name: Shop production, scope: shop, policy: optional}\ntier: prod\n",
+		"databases/shop-test-mysql.yaml": "meta: {name: Shop test database, scope: shop, policy: optional}\nenv: shop-test\nengine: mysql\n" +
+			"host: mysql.shop-test.example.com\ndatabase: shop\n",
+		"mcp/shop-db.yaml": "meta: {name: Shop test database (queries), when: Querying, scope: shop}\nenv: shop-test\ndatabase: shop-test-mysql\n" +
+			"server: {type: stdio, env: {MYSQL_PASSWORD: \"${secret:JIRA_TOKEN}\"}}\n",
+		"mcp/prod-db.yaml": "meta: {name: Shop production database, when: Never, scope: shop}\nenv: shop-prod\nserver: {type: stdio}\n",
+		"mcp/dev-db.yaml":  "meta: {name: Dev box database, when: Querying, scope: org}\nenv: dev-box\nserver: {type: stdio}\n",
+		"mcp/jira.yaml":    "meta: {name: Jira, when: Tickets, scope: org}\nserver: {type: stdio}\n",
+	}
+}
+
+func itemCodes(st delivery.State) []string {
+	var out []string
+	for _, it := range st.Items {
+		s := it.Resource.Code
+		if len(it.RequiredBy) > 0 {
+			s += "<" + strings.Join(it.RequiredBy, ",")
+		}
+		out = append(out, s)
+	}
+	return out
+}
+
+// For a command line that does not know environments, the MCP servers bound to test or above
+// are left out, with what only they brought along and the secrets only they need; one bound to
+// dev or to nothing stays. An MCP server whose environment is no longer published counts as
+// production.
+func TestWithholdGuarded(t *testing.T) {
+	f := newFixture(t, dbxtest.Open(t, dbxtest.SQLiteURL(t)))
+	f.importAndPublish(guardedRepo())
+	ctx := context.Background()
+
+	st, err := f.svc.Desired(ctx, f.as("member"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"dev-box<dev-db", "dev-db", "jira", "prod-db", "shop-db", "shop-prod<prod-db", "shop-test<shop-db,shop-test-mysql", "shop-test-mysql<shop-db"}
+	if got := itemCodes(st); !slices.Equal(got, want) || !slices.Equal(st.Secrets, []string{"JIRA_TOKEN"}) {
+		t.Fatalf("desired: %v %v, want %v", got, st.Secrets, want)
+	}
+
+	out, withheld, err := f.svc.WithholdGuarded(ctx, st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := itemCodes(out); !slices.Equal(got, []string{"dev-box<dev-db", "dev-db", "jira"}) || len(out.Secrets) != 0 || out.Secrets == nil {
+		t.Errorf("without the guarded ones: %v %#v", got, out.Secrets)
+	}
+	wantWithheld := []delivery.Withheld{{Code: "prod-db", Env: "shop-prod", Tier: resource.TierProd}, {Code: "shop-db", Env: "shop-test", Tier: resource.TierTest}}
+	if !slices.Equal(withheld, wantWithheld) {
+		t.Errorf("withheld: %+v", withheld)
+	}
+	if got := itemCodes(st); !slices.Equal(got, want) {
+		t.Errorf("the state passed in changed: %v", got)
+	}
+
+	// Nothing bound above dev: nothing withheld.
+	outsider, err := f.svc.Desired(ctx, f.as("outsider"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out, withheld, err := f.svc.WithholdGuarded(ctx, outsider); err != nil || len(withheld) != 0 || !slices.Equal(itemCodes(out), itemCodes(outsider)) {
+		t.Errorf("outsider: %v %v %v", err, withheld, itemCodes(out))
+	}
+
+	// The development environment is disabled: its tier is unknown, and its server goes too.
+	r, err := f.cat.Get(ctx, f.as("admin"), "dev-box")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.cat.Disable(ctx, f.as("admin"), "dev-box", r.ETag(), "moved"); err != nil {
+		t.Fatal(err)
+	}
+	st, err = f.svc.Desired(ctx, f.as("member"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, withheld, err = f.svc.WithholdGuarded(ctx, st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := itemCodes(out); !slices.Equal(got, []string{"jira"}) || len(withheld) != 3 || withheld[0] != (delivery.Withheld{Code: "dev-db", Env: "dev-box"}) {
+		t.Errorf("without the development environment: %v %+v", got, withheld)
+	}
+}

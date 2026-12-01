@@ -10,8 +10,10 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/code2rich/rigdepot/internal/logging"
@@ -31,6 +33,33 @@ type deliveryAPI struct {
 	settings *settings.Service
 	tools    *toolsAPI // the command-line versions this server accepts
 	hooks    *hooks
+	log      *slog.Logger
+}
+
+// envAwareCLI is the first command-line version that knows environments: it guards an MCP server
+// bound to one by the environment's tier. An older one would install such a server like any
+// other, with every tool, so it does not get one bound to test or above
+// (delivery.WithholdGuarded).
+const envAwareCLI = "0.2.0"
+
+// guardsEnvs reports whether the command line of version v (access.Actor.CLIVersion) guards MCP
+// servers bound to environments. A request from another program (v is empty) installs nothing
+// and gets the desired state as it is; every command line names its version in its User-Agent,
+// 0.1.0 included. A version that does not read counts as old. A development build (0.0.0-dev) is
+// built from this source and counts as new; a pre-release of 0.2.0 or later knows environments.
+func guardsEnvs(v string) bool {
+	if v == "" {
+		return true
+	}
+	ver, ok := settings.ParseVersion(v)
+	if !ok {
+		return false
+	}
+	if ver.Major == 0 && ver.Minor == 0 && ver.Patch == 0 {
+		return true
+	}
+	ver.Pre = ""
+	return settings.CompareVersions(ver.String(), envAwareCLI) >= 0
 }
 
 // mcpModeDefault is the organisation's default way of writing MCP servers into tools. There is
@@ -173,6 +202,23 @@ func (d *deliveryAPI) GetDesiredState(ctx context.Context, req httpapi.GetDesire
 	st, err := d.svc.Desired(ctx, a)
 	if err != nil {
 		return nil, deliveryError(ctx, err)
+	}
+	if !guardsEnvs(a.CLIVersion) {
+		var withheld []delivery.Withheld
+		if st, withheld, err = d.svc.WithholdGuarded(ctx, st); err != nil {
+			return nil, err
+		}
+		// The command line cannot be told: a version before 0.2.0 reads no field that would
+		// say so. The server log does, and upgrading rgd (or raising the minimum version under
+		// Tool adapters) delivers them.
+		if len(withheld) > 0 && d.log != nil {
+			codes := make([]string, len(withheld))
+			for i, w := range withheld {
+				codes[i] = w.Code
+			}
+			d.log.InfoContext(ctx, "MCP servers bound to a test, staging or production environment withheld from a command line before "+envAwareCLI,
+				"cli_version", a.CLIVersion, "device_id", a.DeviceID, "withheld", strings.Join(codes, ","))
+		}
 	}
 	disabled, err := d.settings.DisabledAdapters(ctx)
 	if err != nil {

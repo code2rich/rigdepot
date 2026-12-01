@@ -5441,6 +5441,14 @@ type ClientInterface interface {
 	// respect and the command-line versions the server accepts. The ETag
 	// changes whenever any of it changes; send it back in `If-None-Match`.
 	//
+	// A command line before 0.2.0 (as its `User-Agent`,
+	// `rgd/<version> (<os>; <arch>)`, says) does not know environments
+	// and would install an MCP server bound to one with every tool: it
+	// does not get the MCP servers bound to an environment of tier
+	// `test`, `staging` or `prod` (or to one that is not published), nor
+	// what only they bring along, nor the secrets only they need. The
+	// server log names what was left out.
+	//
 	// Corresponds with GET /api/v1/sync/desired (the `GetDesiredState` operationId).
 	GetDesiredState(ctx context.Context, params *GetDesiredStateParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -8214,6 +8222,14 @@ func (c *Client) GetBundle(ctx context.Context, digest Digest, reqEditors ...Req
 // it. Includes the organisation's defaults the command line has to
 // respect and the command-line versions the server accepts. The ETag
 // changes whenever any of it changes; send it back in `If-None-Match`.
+//
+// A command line before 0.2.0 (as its `User-Agent`,
+// `rgd/<version> (<os>; <arch>)`, says) does not know environments
+// and would install an MCP server bound to one with every tool: it
+// does not get the MCP servers bound to an environment of tier
+// `test`, `staging` or `prod` (or to one that is not published), nor
+// what only they bring along, nor the secrets only they need. The
+// server log names what was left out.
 //
 // Corresponds with GET /api/v1/sync/desired (the `GetDesiredState` operationId).
 func (c *Client) GetDesiredState(ctx context.Context, params *GetDesiredStateParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -14934,6 +14950,14 @@ type ClientWithResponsesInterface interface {
 	// it. Includes the organisation's defaults the command line has to
 	// respect and the command-line versions the server accepts. The ETag
 	// changes whenever any of it changes; send it back in `If-None-Match`.
+	//
+	// A command line before 0.2.0 (as its `User-Agent`,
+	// `rgd/<version> (<os>; <arch>)`, says) does not know environments
+	// and would install an MCP server bound to one with every tool: it
+	// does not get the MCP servers bound to an environment of tier
+	// `test`, `staging` or `prod` (or to one that is not published), nor
+	// what only they bring along, nor the secrets only they need. The
+	// server log names what was left out.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -22962,6 +22986,14 @@ func (c *ClientWithResponses) GetBundleWithResponse(ctx context.Context, digest 
 // it. Includes the organisation's defaults the command line has to
 // respect and the command-line versions the server accepts. The ETag
 // changes whenever any of it changes; send it back in `If-None-Match`.
+//
+// A command line before 0.2.0 (as its `User-Agent`,
+// `rgd/<version> (<os>; <arch>)`, says) does not know environments
+// and would install an MCP server bound to one with every tool: it
+// does not get the MCP servers bound to an environment of tier
+// `test`, `staging` or `prod` (or to one that is not published), nor
+// what only they bring along, nor the secrets only they need. The
+// server log names what was left out.
 //
 // Returns a wrapper object for the known response body format(s).
 //

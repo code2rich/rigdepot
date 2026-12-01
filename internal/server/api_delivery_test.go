@@ -8,11 +8,15 @@ import (
 	"bytes"
 	"context"
 	"io"
+	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/code2rich/rigdepot/internal/logging"
+	"github.com/code2rich/rigdepot/internal/server/catalog/catalogtest"
 	"github.com/code2rich/rigdepot/internal/server/dbx"
 	"github.com/code2rich/rigdepot/internal/server/httpapi"
 )
@@ -147,5 +151,61 @@ func TestDeliveryAPI(t *testing.T) {
 	rec = f.call("PUT", pref, testMember, jsonBody(map[string]bool{"enabled": false}), nil, http.StatusConflict)
 	if p := decode[httpapi.Problem](t, rec); p.Code != "resource.required" {
 		t.Errorf("required: %s", rec.Body)
+	}
+}
+
+// A command line before 0.2.0 does not get the MCP servers bound to an environment of tier test or
+// above: it would install them with every tool. It still gets everything else, and the server
+// log says what was withheld. Development builds, later versions and other programs get them.
+func TestDesiredStateWithholdsGuardedMCPFromOldCLI(t *testing.T) {
+	logs := &lockedBuffer{}
+	f := &catalogFixture{apiFixture: newAPIWith(t, fixtureOptions{setup: func(app *App) {
+		app.catalogOptions.Kinds, app.catalogOptions.Rules = catalogtest.Kinds(), catalogtest.Rules()
+		app.log = logging.New(logs, slog.LevelDebug, logging.JSON)
+	}}), t: t}
+	ctx := context.Background()
+	now := dbx.Millis(time.Now())
+	if _, err := f.app.db.ExecContext(ctx, `INSERT INTO devices (id, user_id, name, os, arch, cli_version, key_storage, public_key, token_digest, created_at, last_seen_at, issued_at)
+		VALUES (?, ?, 'dev-laptop', 'darwin', 'arm64', '0.1.0', 'keyring', 'key', 'digest', ?, ?, ?)`, testDevice, testAdmin, now, now, now); err != nil {
+		t.Fatal(err)
+	}
+	f.register("dev-box", "env", map[string]any{"name": "Dev box"}, map[string]any{"tier": "dev"})
+	f.register("shop-test", "env", map[string]any{"name": "Shop test"}, map[string]any{"tier": "test"})
+	mcp := func(name string) map[string]any { return map[string]any{"name": name, "when": "Querying " + name} }
+	f.register("dev-db", "mcp", mcp("Dev box database"), map[string]any{"env": "dev-box", "server": map[string]any{"type": "stdio", "command": "dev-mcp"}})
+	f.register("shop-db", "mcp", mcp("Shop test database"), map[string]any{"env": "shop-test",
+		"server": map[string]any{"type": "stdio", "command": "mysql-mcp", "env": map[string]any{"MYSQL_PASSWORD": "${secret:SHOP_DB_RO}"}}})
+
+	desired := func(agent string) (codes []string, secrets []string) {
+		t.Helper()
+		h := map[string]string{"Authorization": "Bearer " + f.deviceToken}
+		if agent != "" {
+			h["User-Agent"] = agent
+		}
+		st := decode[httpapi.DesiredState](t, f.call("GET", "/api/v1/sync/desired", "", nil, h, http.StatusOK))
+		for _, r := range st.Resources {
+			codes = append(codes, r.Code)
+		}
+		for _, s := range st.Secrets {
+			secrets = append(secrets, s.Name)
+		}
+		return codes, secrets
+	}
+	all := []string{"dev-box", "dev-db", "shop-db", "shop-test"}
+	for _, agent := range []string{"rgd/0.1.0 (darwin; arm64)", "rgd/0.1.9", "rgd/v0.1.0+abc (linux; amd64)", "rgd/banana (linux; amd64)", "rgd/"} {
+		codes, secrets := desired(agent)
+		if want := []string{"dev-box", "dev-db", "shop-test"}; !slices.Equal(codes, want) || len(secrets) != 0 {
+			t.Errorf("%q gets %v %v, want %v and no secret", agent, codes, secrets, want)
+		}
+	}
+	if l := logs.String(); !strings.Contains(l, `"withheld":"shop-db"`) || !strings.Contains(l, `"cli_version":"0.1.0"`) ||
+		!strings.Contains(l, `"cli_version":"unknown"`) {
+		t.Errorf("the log does not say what was withheld:\n%s", l)
+	}
+	for _, agent := range []string{"rgd/0.2.0 (darwin; arm64)", "rgd/0.2.0-rc.1 (linux; amd64)", "rgd/1.0.0", "rgd/0.0.0-dev (darwin; arm64)", "curl/8.7.1", ""} {
+		codes, secrets := desired(agent)
+		if !slices.Equal(codes, all) || !slices.Equal(secrets, []string{"SHOP_DB_RO"}) {
+			t.Errorf("%q gets %v %v, want %v", agent, codes, secrets, all)
+		}
 	}
 }

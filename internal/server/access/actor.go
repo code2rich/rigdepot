@@ -23,6 +23,11 @@ type Actor struct {
 	DeviceID string     // the computer, for requests with a device token
 	TokenID  string     // the access token, for programs
 	Scope    TokenScope // the access token's scope; empty when no access token is used
+	// CLIVersion is the version of the command line that sent the request, as its User-Agent
+	// says (rgd/<version> (<os>; <arch>)), without build metadata; "unknown" when the
+	// User-Agent names the command line with a version that is not readable, and empty when
+	// another program sent the request, and on the web.
+	CLIVersion string
 }
 
 // Origin is where an action comes from.

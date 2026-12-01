@@ -42,7 +42,7 @@ requires:
   rgd: ">=0.2.0"
 ```
 
-With an MCP server bound to a staging or production environment it is required (the check rule `envtier` stops a repository without it): an older `rgd` would deliver that server like any other, without filtering its tools.
+With an MCP server bound to a staging or production environment it is required (the check rule `envtier` stops a repository without it): an older `rgd` would deliver that server like any other, without filtering its tools. Through a server, an `rgd` older than 0.2.0 does not get the MCP servers bound to a `test`, `staging` or `prod` environment at all; the server log says which it left out.
 
 ## An environment
 

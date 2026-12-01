@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/code2rich/rigdepot/internal/brand"
 	"github.com/code2rich/rigdepot/internal/logging"
 	"github.com/code2rich/rigdepot/internal/server/access"
 	"github.com/code2rich/rigdepot/internal/server/authn"
@@ -62,6 +63,27 @@ var noStore = map[string]bool{opDeviceCode: true, opDevicePoll: true}
 
 // viaTool is the form of X-Via-Tool: a tool adapter's id.
 var viaTool = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
+
+// cliVersionForm is the form of the version in the command line's User-Agent: a semantic
+// version, perhaps with a pre-release suffix and build metadata.
+var cliVersionForm = regexp.MustCompile(`^v?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$`)
+
+// cliVersion returns the version the command line names in its User-Agent,
+// "rgd/<version> (<os>; <arch>)" (apiclient.UserAgent), without build metadata:
+// "" when another program sent the request, "unknown" when the version is not
+// of the expected form. Every rgd release, 0.1.0 included, sends it.
+func cliVersion(userAgent string) string {
+	rest, ok := strings.CutPrefix(userAgent, brand.CLI+"/")
+	if !ok {
+		return ""
+	}
+	v, _, _ := strings.Cut(rest, " ")
+	if len(v) > 64 || !cliVersionForm.MatchString(v) {
+		return "unknown"
+	}
+	v, _, _ = strings.Cut(strings.TrimPrefix(v, "v"), "+")
+	return v
+}
 
 // Middleware authenticates every request for an operation of the contract
 // before next sees it, as the operation's security list says:
@@ -198,6 +220,7 @@ func (h *Ops) authenticate(r *http.Request, op security) (authn.Caller, error) {
 		if v := r.Header.Get(headerViaTool); viaTool.MatchString(v) {
 			c.Actor.ViaTool = v
 		}
+		c.Actor.CLIVersion = cliVersion(r.UserAgent())
 		return c, nil
 	}
 	cookie, err := r.Cookie(SessionCookie)
