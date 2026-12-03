@@ -4,7 +4,7 @@
 
 One section per version, newest first. The text under a version's heading is that version's release notes on GitHub: `go run ./tools/dev release` publishes it, and a release candidate (`v0.2.0-rc.1`) uses the section of the version it leads to. Before 1.0, a minor version (`0.Y.0`) may include incompatible changes; they are listed under "Needs attention".
 
-## 0.2.0 (2026-11-30, not released yet)
+## 0.2.0 (2026-12-03)
 
 This version adds environments: a resource repository can describe the team's development, test, staging and production environments with their servers and databases, `rgd` writes them into an environment map for the AI to read, and the MCP tools the AI can use are limited by the environment's tier. This version only describes and filters; there is no access yet: staging and production give the AI no tools, and there is no authorization and no handing out of shared credentials.
 
