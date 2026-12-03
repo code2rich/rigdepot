@@ -22,10 +22,10 @@ Rigdepot is an open-source tool for software teams that use AI coding agents: it
 
 <!--
 Badge to revisit: CI. Add the workflow status badge once the ci workflow passes
-on all three runners (Windows tests still fail in 0.1.0).
+on all three runners (Windows tests still fail in 0.2.0).
 -->
 
-> **Status: 0.1.0, the first release, is out (2026-11-25).** It contains the command line `rgd` (M0) and the team server `rgd-server` with its web console (M1). Windows is a preview in this version; see [Status](#status) and the [known limitations](CHANGELOG.md#known-limitations).
+> **Status: 0.2.0 is out (2026-12-03).** It contains the command line `rgd` (M0) and the team server `rgd-server` with its web console (M1), and adds environments: your team's environments, servers and databases become an environment map for the AI, and MCP tools are filtered by environment tier. Windows is still a preview; see [Status](#status) and the [changelog](CHANGELOG.md).
 
 ## Why
 
@@ -110,21 +110,21 @@ How the code is laid out, and where a given change belongs, is described in [CON
 
 ## Status
 
-M0, the command line, is complete, and so is nearly all of M1, the team server. Both are in [0.1.0](https://github.com/code2rich/rigdepot/releases/tag/v0.1.0), the first release. To be exact about what exists:
+M0, the command line, is complete, and so is nearly all of M1, the team server. Both are in [0.2.0](https://github.com/code2rich/rigdepot/releases/tag/v0.2.0), the current release. To be exact about what exists:
 
 | | State |
 | --- | --- |
-| **`rgd` without a server** | Works. `sync --repo` (a Git address or a local path), `sync --plan`, `status` with drift detection and `--diff`, `uninstall`, `check`, `doctor`, `enable` / `disable`, `flow next`, `config`, `completion`. On `main`, for 0.2: `env list` / `env show`, your environment map ([docs/environments.md](docs/environments.md)). |
+| **`rgd` without a server** | Works. `sync --repo` (a Git address or a local path), `sync --plan`, `status` with drift detection and `--diff`, `uninstall`, `check`, `doctor`, `enable` / `disable`, `flow next`, `config`, `completion`. Since 0.2.0: `env list` / `env show`, your environment map ([docs/environments.md](docs/environments.md)). |
 | **`rgd` with a server** | Works. `login` / `logout` (a code confirmed in the browser), `sync` from the server's catalog with install reports, `secret` (personal secrets, sealed for this computer), `mcp run` / `serve` / `call` (MCP servers started with the secrets filled in, and one single-entry MCP server for all of them), `feedback`. The single entry connects in Claude Code and Codex reads it back; it is not verified in OpenCode yet. |
 | **AI coding tools** | Claude Code, Codex and OpenCode, each verified against the real tool in a temporary home directory (Claude Code 2.1.330, Codex 0.172.0, OpenCode 2.4.1, macOS arm64). |
-| **Resource kinds** | Skill, MCP server, workflow, agent, knowledge base (a Git directory, pulled with each person's own access). On `main`, for 0.2: environment, server and database, which reach the AI as one generated skill, the environment map; an MCP server bound to a test, staging or production environment gives the AI fewer tools ([docs/environments.md](docs/environments.md)). |
-| **Check rules** | Eight: credentials, dangerous commands, prompt injection, bundled `.env` files, personal paths, descriptions, overlap between resources, structure. On `main`, for 0.2, twelve: also environment credentials, environment references, environment tiers and agent front matter, and the dangerous-command rule catches destructive SQL and writes aimed at production. The server runs the same rules on intake. Every rule: [docs/checks.md](docs/checks.md). |
+| **Resource kinds** | Skill, MCP server, workflow, agent, knowledge base (a Git directory, pulled with each person's own access). Since 0.2.0: environment, server and database, which reach the AI as one generated skill, the environment map; an MCP server bound to a test, staging or production environment gives the AI fewer tools ([docs/environments.md](docs/environments.md)). |
+| **Check rules** | Eight: credentials, dangerous commands, prompt injection, bundled `.env` files, personal paths, descriptions, overlap between resources, structure. Since 0.2.0, twelve: also environment credentials, environment references, environment tiers and agent front matter, and the dangerous-command rule catches destructive SQL and writes aimed at production. The server runs the same rules on intake. Every rule: [docs/checks.md](docs/checks.md). |
 | **`rgd-server`** | Works: setup wizard, local accounts, OIDC and GitLab sign-in, invitations and join requests, products, members and the three roles, access tokens, resource repositories pulled on a schedule, the catalog with drafts, versions, publishing and rollback, uploading a resource as an archive, registering an MCP server on the web, delivery to `rgd`, personal secrets (encrypted at rest, sealed for each device), feedback, in-app and email notifications, the audit log with its hash chain, platform settings, tool adapter switches, HTTPS (certificate files or ACME), backups, the operations commands, metrics, and handing out `rgd` on its own address. |
 | **Not in `rgd-server` yet** | Unattended setup (`rgd-server setup --from`). |
-| **Web console** | Every page of M1, in English and Chinese, light and dark. On `main`, for 0.2: the *Environments* page. |
+| **Web console** | Every page of M1, in English and Chinese, light and dark. Since 0.2.0: the *Environments* page. |
 | **Deployment** | Docker Compose (SQLite or PostgreSQL), the container image, Debian and RPM packages with systemd. The files are in [deploy/](deploy/); the guide is [docs/deploy.md](docs/deploy.md). |
-| **Releases** | [0.1.0](https://github.com/code2rich/rigdepot/releases/tag/v0.1.0) (2026-11-25), built and published by the release workflow on GitHub Actions: archives for macOS, Linux and Windows, Debian and RPM packages, the container image, the Homebrew cask and the Scoop manifest. |
-| **CI** | `go run ./tools/dev check` runs on GitHub Actions on Linux, macOS and Windows. It passes on Linux and macOS; on Windows some tests still fail, which is why Windows is a preview in 0.1.0. |
+| **Releases** | [0.2.0](https://github.com/code2rich/rigdepot/releases/tag/v0.2.0) (2026-12-03) and [0.1.0](https://github.com/code2rich/rigdepot/releases/tag/v0.1.0) (2026-11-25), built and published by the release workflow on GitHub Actions: archives for macOS, Linux and Windows, Debian and RPM packages, the container image, the Homebrew cask and the Scoop manifest. |
+| **CI** | `go run ./tools/dev check` runs on GitHub Actions on Linux, macOS and Windows. It passes on Linux and macOS; on Windows some tests still fail, which is why Windows is a preview in 0.2.0. |
 | **Later milestones** | Usage insight, quality scores and more adapters (M2); see the [roadmap](#roadmap). |
 
 ## Quick start
@@ -215,7 +215,7 @@ One executable and one data directory. A small team should be able to deploy it 
 | `rgd` | Supported | Supported | Supported |
 | `rgd-server` | Development and trials only | Supported | Not supported |
 
-0.1.0 is built for all six targets. The test suite passes on macOS and Linux (GitHub Actions and containers). Windows is a preview: some tests still fail on GitHub Actions' Windows runner, and nothing has been verified on a real Windows machine yet; fixes are planned for 0.1.1.
+0.2.0 is built for all six targets. The test suite passes on macOS and Linux (GitHub Actions and containers). Windows is a preview: some tests still fail on GitHub Actions' Windows runner, and nothing has been verified on a real Windows machine yet.
 
 | AI coding tool | Skills | MCP servers | Workflows | Agents | Verified against |
 | --- | --- | --- | --- | --- | --- |
@@ -231,9 +231,9 @@ Where each tool keeps its configuration is verified against the real tool, not g
 | Milestone | In one sentence |
 | --- | --- |
 | **M0 — command-line core** (done) | Without a server, `rgd sync --repo` installs the skills and MCP servers of a resource repository into Claude Code, Codex and OpenCode, with preview, status, drift detection, intake checks and a clean uninstall. |
-| **M1 — team server** (in 0.1.0, except unattended setup) | A self-hosted server adds the catalog and releases, products and scopes, three roles, sign-in (OIDC, GitLab, local accounts), personal secrets injected on the device, workflows, agents, knowledge bases, basic audit and feedback. |
+| **M1 — team server** (since 0.1.0, except unattended setup) | A self-hosted server adds the catalog and releases, products and scopes, three roles, sign-in (OIDC, GitLab, local accounts), personal secrets injected on the device, workflows, agents, knowledge bases, basic audit and feedback. |
 | **M2 — closing the loop** | Usage insight with each person's consent, friction rate and automatic issue leads, AI review and quality scores, more adapters. |
-| **M3 — more optional modules** | Environment access through the server (descriptions and the environment map come in 0.2), a browser extension, SAML / LDAP / SCIM, external secret backends, approval flows, audit and insight export, IM notifications — ordered by what users ask for. |
+| **M3 — more optional modules** | Environment access through the server (descriptions and the environment map are in 0.2.0), a browser extension, SAML / LDAP / SCIM, external secret backends, approval flows, audit and insight export, IM notifications — ordered by what users ask for. |
 
 M0 and M1 together are the first usable version for a team.
 

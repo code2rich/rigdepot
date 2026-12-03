@@ -21,10 +21,10 @@ Rigdepot 是一个面向使用 AI 编码 Agent 的软件团队的开源工具：
 **[在线演示](https://rigdepot.code2rich.com)** · [Discord](https://discord.gg/feGwwqs7x) · [下载](https://github.com/code2rich/rigdepot/releases) · [更新日志](CHANGELOG.zh-CN.md)
 
 <!--
-以后要加的徽章：CI。ci 工作流在三种运行环境上都通过之后（0.1.0 时 Windows 上还有测试失败），加上工作流状态徽章。
+以后要加的徽章：CI。ci 工作流在三种运行环境上都通过之后（0.2.0 时 Windows 上还有测试失败），加上工作流状态徽章。
 -->
 
-> **状态：第一个版本 0.1.0 已经发布（2026-11-25）。** 里面有命令行 `rgd`（M0）和带网页控制台的团队服务端 `rgd-server`（M1）。这一版里 Windows 是预览，见[状态](#状态)和[已知限制](CHANGELOG.zh-CN.md#已知限制)。
+> **状态：0.2.0 已经发布（2026-12-03）。** 里面有命令行 `rgd`（M0）和带网页控制台的团队服务端 `rgd-server`（M1），这一版加上了环境：团队的环境、服务器、数据库写成给 AI 读的环境地图，MCP 工具按环境级别过滤。Windows 仍是预览，见[状态](#状态)和[更新日志](CHANGELOG.zh-CN.md)。
 
 ## 为什么
 
@@ -109,21 +109,21 @@ flowchart LR
 
 ## 状态
 
-M0（命令行）已经完成，M1（团队服务端）也几乎全部做好，两者都在第一个版本 [0.1.0](https://github.com/code2rich/rigdepot/releases/tag/v0.1.0) 里。现在有什么，说准确：
+M0（命令行）已经完成，M1（团队服务端）也几乎全部做好，两者都在当前版本 [0.2.0](https://github.com/code2rich/rigdepot/releases/tag/v0.2.0) 里。现在有什么，说准确：
 
 | | 状态 |
 | --- | --- |
-| **不连服务端的 `rgd`** | 能用。`sync --repo`（Git 地址或本地路径）、`sync --plan`、带漂移检测和 `--diff` 的 `status`、`uninstall`、`check`、`doctor`、`enable` / `disable`、`flow next`、`config`、`completion`。`main` 上已有、随 0.2 发布：`env list` / `env show`，看自己的环境地图（[docs/environments.zh-CN.md](docs/environments.zh-CN.md)）。 |
+| **不连服务端的 `rgd`** | 能用。`sync --repo`（Git 地址或本地路径）、`sync --plan`、带漂移检测和 `--diff` 的 `status`、`uninstall`、`check`、`doctor`、`enable` / `disable`、`flow next`、`config`、`completion`。0.2.0 起：`env list` / `env show`，看自己的环境地图（[docs/environments.zh-CN.md](docs/environments.zh-CN.md)）。 |
 | **连服务端的 `rgd`** | 能用。`login` / `logout`（在浏览器里确认确认码）、从服务端目录 `sync` 并上报安装结果、`secret`（个人密钥，按这台电脑封装）、`mcp run` / `serve` / `call`（启动 MCP 时填入密钥，以及把所有 MCP 合成一个的单一入口）、`feedback`。单一入口在 Claude Code 里能连上，Codex 能读回它的条目；OpenCode 还没有核对。 |
 | **AI 编码工具** | Claude Code、Codex、OpenCode，每个都在临时主目录里对着真实工具核对过（Claude Code 2.1.330、Codex 0.172.0、OpenCode 2.4.1，macOS arm64）。 |
-| **资源类型** | Skill、MCP、工作流、Agent、知识库（一个 Git 目录，用每个人自己的权限拉取）。`main` 上已有、随 0.2 发布：环境、服务器、数据库，汇总成一个生成的 Skill（环境地图）给 AI；绑定了测试、预发、生产环境的 MCP 给 AI 的工具更少（[docs/environments.zh-CN.md](docs/environments.zh-CN.md)）。 |
-| **检查规则** | 八条：密钥、危险命令、提示词注入、夹带 `.env`、个人路径、描述、资源之间的重叠、结构。`main` 上随 0.2 增加到十二条：再加环境凭据、环境引用、环境级别、Agent 自带的 frontmatter，危险命令一条还会抓破坏性 SQL 和对生产的写操作。服务端入库时跑的是同一套规则。全部规则见 [docs/checks.zh-CN.md](docs/checks.zh-CN.md)。 |
+| **资源类型** | Skill、MCP、工作流、Agent、知识库（一个 Git 目录，用每个人自己的权限拉取）。0.2.0 起：环境、服务器、数据库，汇总成一个生成的 Skill（环境地图）给 AI；绑定了测试、预发、生产环境的 MCP 给 AI 的工具更少（[docs/environments.zh-CN.md](docs/environments.zh-CN.md)）。 |
+| **检查规则** | 八条：密钥、危险命令、提示词注入、夹带 `.env`、个人路径、描述、资源之间的重叠、结构。0.2.0 起增加到十二条：再加环境凭据、环境引用、环境级别、Agent 自带的 frontmatter，危险命令一条还会抓破坏性 SQL 和对生产的写操作。服务端入库时跑的是同一套规则。全部规则见 [docs/checks.zh-CN.md](docs/checks.zh-CN.md)。 |
 | **`rgd-server`** | 能用：部署向导、本地账号、OIDC 和 GitLab 登录、邀请和开通申请、产品、成员和三种角色、访问令牌、定时拉取的资源仓库、带草稿、版本、发布和回滚的资源目录、以压缩包上传资源、在网页上登记 MCP、给 `rgd` 下发、个人密钥（加密存放，按设备封装）、问题反馈、站内和邮件通知、带哈希链的审计日志、平台设置、工具适配开关、HTTPS（证书文件或 ACME）、备份、运维命令、指标、在自己的地址上分发 `rgd`。 |
 | **`rgd-server` 还没有的** | 无人值守的初始化（`rgd-server setup --from`）。 |
-| **网页控制台** | M1 的全部页面，中英文，浅色和深色。`main` 上随 0.2 增加「环境」页。 |
+| **网页控制台** | M1 的全部页面，中英文，浅色和深色。0.2.0 起增加「环境」页。 |
 | **部署** | Docker Compose（SQLite 或 PostgreSQL）、容器镜像、带 systemd 的 Debian 和 RPM 包。文件在 [deploy/](deploy/)，部署指南是 [docs/deploy.zh-CN.md](docs/deploy.zh-CN.md)。 |
-| **版本发布** | [0.1.0](https://github.com/code2rich/rigdepot/releases/tag/v0.1.0)（2026-11-25），由 GitHub Actions 上的发布工作流构建并发布：macOS、Linux、Windows 的压缩包，Debian 和 RPM 安装包，容器镜像，Homebrew cask 和 Scoop 清单。 |
-| **CI** | `go run ./tools/dev check` 在 GitHub Actions 的 Linux、macOS、Windows 上跑。Linux 和 macOS 通过；Windows 上还有一些测试失败，所以 0.1.0 里 Windows 是预览。 |
+| **版本发布** | [0.2.0](https://github.com/code2rich/rigdepot/releases/tag/v0.2.0)（2026-12-03）、[0.1.0](https://github.com/code2rich/rigdepot/releases/tag/v0.1.0)（2026-11-25），由 GitHub Actions 上的发布工作流构建并发布：macOS、Linux、Windows 的压缩包，Debian 和 RPM 安装包，容器镜像，Homebrew cask 和 Scoop 清单。 |
+| **CI** | `go run ./tools/dev check` 在 GitHub Actions 的 Linux、macOS、Windows 上跑。Linux 和 macOS 通过；Windows 上还有一些测试失败，所以 0.2.0 里 Windows 仍是预览。 |
 | **后面的阶段** | 使用洞察、质量分、更多适配器（M2），见[路线图](#路线图)。 |
 
 ## 快速开始
@@ -214,7 +214,7 @@ rgd status
 | `rgd` | 支持 | 支持 | 支持 |
 | `rgd-server` | 只用于开发和试用 | 支持 | 不支持 |
 
-0.1.0 为六个目标都构建了。测试在 macOS 和 Linux（GitHub Actions 和容器）上通过。Windows 是预览：GitHub Actions 的 Windows 环境上还有一些测试失败，也还没有在任何一台真实的 Windows 机器上验证过；修复计划在 0.1.1。
+0.2.0 为六个目标都构建了。测试在 macOS 和 Linux（GitHub Actions 和容器）上通过。Windows 是预览：GitHub Actions 的 Windows 环境上还有一些测试失败，也还没有在任何一台真实的 Windows 机器上验证过。
 
 | AI 编码工具 | Skill | MCP | 工作流 | Agent | 核对过的版本 |
 | --- | --- | --- | --- | --- | --- |
@@ -230,9 +230,9 @@ rgd status
 | 阶段 | 一句话 |
 | --- | --- |
 | **M0 命令行内核**（已完成） | 不需要服务端，`rgd sync --repo` 把一个资源仓库里的 Skill 和 MCP 装进 Claude Code、Codex、OpenCode，能预览、看状态、检测改动、做入库检查、干净卸载。 |
-| **M1 团队服务端**（在 0.1.0 里，无人值守初始化除外） | 自部署的服务端加上目录和版本发布、产品与范围、三种角色、登录（OIDC、GitLab、本地账号）、在本机注入的个人密钥、工作流、Agent、知识库、基础审计和反馈。 |
+| **M1 团队服务端**（0.1.0 起，无人值守初始化除外） | 自部署的服务端加上目录和版本发布、产品与范围、三种角色、登录（OIDC、GitLab、本地账号）、在本机注入的个人密钥、工作流、Agent、知识库、基础审计和反馈。 |
 | **M2 闭环** | 需本人同意的使用洞察、摩擦率和自动生成的问题线索、AI 评审和质量分、更多适配器。 |
-| **M3 更多可选模块** | 经服务端访问环境（描述和环境地图在 0.2 里）、浏览器插件、SAML / LDAP / SCIM、外部密钥后端、审批流、审计和洞察导出、IM 通知。按使用者的需求排先后。 |
+| **M3 更多可选模块** | 经服务端访问环境（描述和环境地图在 0.2.0 里）、浏览器插件、SAML / LDAP / SCIM、外部密钥后端、审批流、审计和洞察导出、IM 通知。按使用者的需求排先后。 |
 
 M0 加 M1 是团队能用起来的第一个版本。
 
