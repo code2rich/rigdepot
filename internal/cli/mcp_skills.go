@@ -29,7 +29,8 @@ func init() { register("mcp", newMCPSkillsCmd) }
 
 func newMCPSkillsCmd(a *app) *cobra.Command {
 	var src sourceFlags
-	var allowInstall bool
+	var allowInstall, allowDraftUpdate bool
+	var draftSources []string
 	cmd := &cobra.Command{
 		Use:   "skills",
 		Short: a.p.T(msg.MCPSkillsShort),
@@ -41,6 +42,21 @@ func newMCPSkillsCmd(a *app) *cobra.Command {
 			}
 			s := skillMCP{app: a, local: l, src: src}
 			tools := s.tools(allowInstall)
+			if allowDraftUpdate && len(draftSources) == 0 {
+				return errors.New("--allow-draft-update needs --draft-source: the directories whose skills may be uploaded")
+			}
+			if len(draftSources) > 0 {
+				if src.repo != "" {
+					return fmt.Errorf("--draft-source needs the authenticated %s server", brand.Name)
+				}
+				if s.uploads, err = openUploadDirs(draftSources); err != nil {
+					return err
+				}
+				tools = append(tools, s.draftTools()...)
+			}
+			if allowDraftUpdate {
+				tools = append(tools, s.updateTools()...)
+			}
 			return mcprun.ServeLocal(cmd.Context(), brand.CLILong+"-skills", tools, mcprun.Options{
 				Stdin: a.env.Stdin, Stdout: a.env.Stdout, Stderr: a.env.Stderr, Version: apiclient.Version(),
 			})
@@ -48,6 +64,8 @@ func newMCPSkillsCmd(a *app) *cobra.Command {
 	}
 	a.addSourceFlags(cmd, &src)
 	cmd.Flags().BoolVar(&allowInstall, "allow-install", false, a.p.T(msg.MCPSkillsAllowInstall))
+	cmd.Flags().BoolVar(&allowDraftUpdate, "allow-draft-update", false, a.p.T(msg.MCPSkillsAllowDraftUpdate))
+	cmd.Flags().StringArrayVar(&draftSources, "draft-source", nil, a.p.T(msg.MCPSkillsDraftSource))
 	return cmd
 }
 
@@ -55,6 +73,8 @@ type skillMCP struct {
 	app   *app
 	local *local
 	src   sourceFlags
+	// uploads is what --draft-source allows to be sent to the server.
+	uploads uploadDirs
 }
 
 type skillArgs struct {
@@ -73,7 +93,7 @@ func (s skillMCP) tools(allowInstall bool) []mcprun.LocalTool {
 	export := skillTool("rgd_skill_export_patch",
 		"Save a private local Git patch for one managed skill against its verified installed baseline. The result contains paths and metadata; review the patch before sharing.",
 		false, false, s.export)
-	tools := []mcprun.LocalTool{list, plan, export}
+	tools := []mcprun.LocalTool{list, plan, export, s.getDraftTool()}
 	if allowInstall {
 		tools = append(tools, skillTool("rgd_skill_apply",
 			"Apply the exact previously previewed plan after the user approves it. Preserves local edits and only installs the requested skill.",

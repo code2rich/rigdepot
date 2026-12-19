@@ -31,8 +31,9 @@ type catalogAPI struct {
 	hooks *hooks
 	// texts renders the findings' messages (locales/*/check.json); defaultLocale is used when
 	// the request names no language the texts have.
-	texts         *i18n.Catalog
-	defaultLocale string
+	texts            *i18n.Catalog
+	defaultLocale    string
+	newSourceFetcher func() (catalog.Fetcher, error)
 }
 
 // catalogDelivery is what the catalog pages show from package delivery (M1-27): what people
@@ -61,21 +62,24 @@ func catalogCaller(ctx context.Context) (access.Actor, error) {
 // catalogDetails are the English texts of the catalog's problems.
 // TODO(i18n): render them in the request's language once locales/*/server.json has them.
 var catalogDetails = map[string]string{
-	"access.denied":             "You are not allowed to do this.",
-	"object.not_found":          "Not found, or not visible to you.",
-	"request.invalid":           "The request has invalid fields.",
-	"precondition.failed":       "This changed after you opened it. Reload to see the latest.",
-	"precondition.required":     "Send the ETag you are basing this change on in If-Match.",
-	"resource.check_blocked":    "Problems that must be fixed block publishing.",
-	"resource.no_draft":         "There is no draft to publish or discard.",
-	"resource.from_repository":  "This resource comes from a repository. Change it there.",
-	"resource.kind_mismatch":    "The resource is of another kind.",
-	"resource.code_taken":       "Another resource already has this code.",
-	"resource.plaintext_secret": "The definition holds a secret in plain text. Refer to it as ${secret:NAME} instead.",
-	"check.not_waivable":        "Only suspected secrets can be marked as false positives.",
-	"bundle.unsafe_path":        "The archive breaks a path safety rule.",
-	"bundle.unknown_format":     "Upload a zip, tar or tar.gz archive.",
-	"request.too_large":         "The upload is over the size limit.",
+	"access.denied":              "You are not allowed to do this.",
+	"object.not_found":           "Not found, or not visible to you.",
+	"request.invalid":            "The request has invalid fields.",
+	"precondition.failed":        "This changed after you opened it. Reload to see the latest.",
+	"precondition.required":      "Send the ETag you are basing this change on in If-Match.",
+	"resource.check_blocked":     "Problems that must be fixed block publishing.",
+	"resource.no_draft":          "There is no draft to publish or discard.",
+	"resource.from_repository":   "This resource comes from a repository. Change it there.",
+	"resource.kind_mismatch":     "The resource is of another kind.",
+	"resource.code_taken":        "Another resource already has this code.",
+	"resource.adoption_state":    "Only a published uploaded skill without a pending draft can adopt a Git source.",
+	"resource.adoption_source":   "Could not read this skill from the selected Git source.",
+	"resource.adoption_baseline": "The Git skill bundle differs from the published baseline.",
+	"resource.plaintext_secret":  "The definition holds a secret in plain text. Refer to it as ${secret:NAME} instead.",
+	"check.not_waivable":         "Only suspected secrets can be marked as false positives.",
+	"bundle.unsafe_path":         "The archive breaks a path safety rule.",
+	"bundle.unknown_format":      "Upload a zip, tar or tar.gz archive.",
+	"request.too_large":          "The upload is over the size limit.",
 
 	// Environments (ENV1-22).
 	"resource.personal_env_not_dev": "Only a dev environment, and its servers and databases, can be personal (the me scope).",
@@ -516,13 +520,7 @@ func (c *catalogAPI) UploadDraftBundle(ctx context.Context, req httpapi.UploadDr
 	if err != nil {
 		return nil, err
 	}
-	// The body is bounded before it is read (limitUploads); a body without a length that
-	// turns out larger stops here.
-	data, err := io.ReadAll(req.Body)
-	var tooLarge *http.MaxBytesError
-	if errors.As(err, &tooLarge) {
-		return nil, catalogError(ctx, catalog.ErrTooLarge)
-	}
+	data, err := readDraftBundle(ctx, req.Body)
 	if err != nil {
 		return nil, err
 	}
@@ -543,6 +541,87 @@ func (c *catalogAPI) UploadDraftBundle(ctx context.Context, req httpapi.UploadDr
 		return httpapi.UploadDraftBundle201JSONResponse{Body: body, Headers: httpapi.UploadDraftBundle201ResponseHeaders{ETag: &etag}}, nil
 	}
 	return httpapi.UploadDraftBundle200JSONResponse{Body: body, Headers: httpapi.UploadDraftBundle200ResponseHeaders{ETag: &etag}}, nil
+}
+
+func (c *catalogAPI) CreateSkillDraft(ctx context.Context, req httpapi.CreateSkillDraftRequestObject) (httpapi.CreateSkillDraftResponseObject, error) {
+	a, err := catalogCaller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	data, err := readDraftBundle(ctx, req.Body)
+	if err != nil {
+		return nil, err
+	}
+	res, err := c.cat.CreateSkillDraft(ctx, a, req.Code, data)
+	if err != nil {
+		return nil, catalogError(ctx, err)
+	}
+	body, err := c.draft(ctx, res.Draft)
+	if err != nil {
+		return nil, err
+	}
+	etag := res.Draft.ETag()
+	return httpapi.CreateSkillDraft201JSONResponse{Body: body, Headers: httpapi.CreateSkillDraft201ResponseHeaders{ETag: &etag}}, nil
+}
+
+func (c *catalogAPI) AdoptSkillSource(ctx context.Context, req httpapi.AdoptSkillSourceRequestObject) (httpapi.AdoptSkillSourceResponseObject, error) {
+	a, err := catalogCaller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req.Params.IfMatch == nil {
+		return nil, catalogError(ctx, catalog.ErrPreconditionRequired)
+	}
+	fetcher, err := c.newSourceFetcher()
+	if err != nil {
+		return nil, catalogError(ctx, catalog.ErrSkillAdoptionSource)
+	}
+	r, err := c.cat.AdoptUploadedSkill(ctx, a, req.Code, catalog.SkillAdoption{
+		ResourceETag: *req.Params.IfMatch, SourceID: req.Body.SourceId, SourceETag: req.Body.SourceEtag, Commit: req.Body.Commit,
+	}, fetcher)
+	if err != nil {
+		return nil, catalogError(ctx, err)
+	}
+	etag := r.ETag()
+	return httpapi.AdoptSkillSource200JSONResponse{Body: c.managed(ctx, r), Headers: httpapi.AdoptSkillSource200ResponseHeaders{ETag: &etag}}, nil
+}
+
+func (c *catalogAPI) UpdateSkillDraft(ctx context.Context, req httpapi.UpdateSkillDraftRequestObject) (httpapi.UpdateSkillDraftResponseObject, error) {
+	a, err := catalogCaller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req.Params.IfMatch == nil {
+		return nil, catalogError(ctx, catalog.ErrPreconditionRequired)
+	}
+	data, err := readDraftBundle(ctx, req.Body)
+	if err != nil {
+		return nil, err
+	}
+	res, err := c.cat.UpdateSkillDraft(ctx, a, req.Code, req.Params.BaseVersion, *req.Params.IfMatch, data)
+	if err != nil {
+		return nil, catalogError(ctx, err)
+	}
+	body, err := c.draft(ctx, res.Draft)
+	if err != nil {
+		return nil, err
+	}
+	etag := res.Draft.ETag()
+	return httpapi.UpdateSkillDraft200JSONResponse{Body: body, Headers: httpapi.UpdateSkillDraft200ResponseHeaders{ETag: &etag}}, nil
+}
+
+func readDraftBundle(ctx context.Context, body io.Reader) ([]byte, error) {
+	// The body is bounded before it is read (limitUploads); a body without a length that
+	// turns out larger stops here.
+	data, err := io.ReadAll(body)
+	var tooLarge *http.MaxBytesError
+	if errors.As(err, &tooLarge) {
+		return nil, catalogError(ctx, catalog.ErrTooLarge)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return data, nil
 }
 
 func (c *catalogAPI) DiscardDraft(ctx context.Context, req httpapi.DiscardDraftRequestObject) (httpapi.DiscardDraftResponseObject, error) {
@@ -990,7 +1069,7 @@ func acceptLanguages(ctx context.Context) []string {
 
 // isUpload reports whether the request uploads a resource's files.
 func isUpload(r *http.Request) bool {
-	return r.Method == http.MethodPut && strings.HasPrefix(r.URL.Path, "/api/v1/resources/") && strings.HasSuffix(r.URL.Path, "/draft/bundle")
+	return r.Method == http.MethodPut && strings.HasPrefix(r.URL.Path, "/api/v1/resources/") && (strings.HasSuffix(r.URL.Path, "/draft/bundle") || strings.HasSuffix(r.URL.Path, "/draft/intake") || strings.HasSuffix(r.URL.Path, "/draft/update"))
 }
 
 // limitUpload refuses an upload over limit bytes before reading it: by its Content-Length when

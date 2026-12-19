@@ -44,53 +44,13 @@ type skillPatchResult struct {
 }
 
 func (s skillMCP) export(ctx context.Context, in skillArgs) (any, error) {
-	store := manifest.Open(s.local.data)
-	m, err := store.Read()
-	if err != nil {
-		return nil, err
-	}
-	entries := slices.DeleteFunc(slices.Clone(m.Entries), func(e manifest.Entry) bool {
-		return e.Resource != in.Code || e.Tool != in.Tool || e.Op != manifest.OpTree
-	})
-	if len(entries) != 1 {
-		return nil, errors.New("expected one managed installation for this skill and tool")
-	}
-	entry := entries[0]
-	base, err := s.installedBase(ctx, in, entry, m.Source)
+	entry, base, changes, err := s.readManagedSkill(ctx, in, nil)
 	if err != nil {
 		return nil, err
 	}
 	result := skillPatchResult{
 		Code: in.Code, Tool: in.Tool, Version: entry.Version, BaseDigest: entry.Digest,
 		Source: base.Source.Type, Branch: base.Branch, Commit: base.Commit, SourcePath: base.SourcePath,
-	}
-	full := s.app.nativePath(s.local, entry.Path)
-	fi, err := os.Lstat(full)
-	if err != nil {
-		return nil, fmt.Errorf("reading the installed skill: %w", err)
-	}
-	if !fi.IsDir() {
-		return nil, errors.New("the managed skill path is no longer a directory")
-	}
-	root, err := os.OpenRoot(full)
-	if err != nil {
-		return nil, err
-	}
-	defer root.Close()
-	if err := verifySkillMarker(root, entry); err != nil {
-		return nil, err
-	}
-	changes, err := bundle.Snapshot(skillPatchFS{FS: root.FS(), local: entry.Local})
-	if err != nil {
-		return nil, err
-	}
-	check, err := store.Read()
-	if err != nil {
-		return nil, err
-	}
-	current, ok := check.Find(entry.ID)
-	if !ok || current.Version != entry.Version || current.Digest != entry.Digest || !current.At.Equal(entry.At) {
-		return nil, errors.New("the installation changed while it was read; export again")
 	}
 	diff, err := s.makeSkillPatch(ctx, base.Files, changes, entry.Local)
 	if err != nil || len(diff) == 0 {
@@ -115,6 +75,58 @@ func (s skillMCP) export(ctx context.Context, in skillArgs) (any, error) {
 		return nil, err
 	}
 	return result, nil
+}
+
+func (s skillMCP) readManagedSkill(ctx context.Context, in skillArgs, filter func(fsys fs.FS, local []string) fs.FS) (manifest.Entry, sync.SkillBase, *bundle.Files, error) {
+	store := manifest.Open(s.local.data)
+	m, err := store.Read()
+	if err != nil {
+		return manifest.Entry{}, sync.SkillBase{}, nil, err
+	}
+	entries := slices.DeleteFunc(slices.Clone(m.Entries), func(e manifest.Entry) bool {
+		return e.Resource != in.Code || e.Tool != in.Tool || e.Op != manifest.OpTree
+	})
+	if len(entries) != 1 {
+		return manifest.Entry{}, sync.SkillBase{}, nil, errors.New("expected one managed installation for this skill and tool")
+	}
+	entry := entries[0]
+	base, err := s.installedBase(ctx, in, entry, m.Source)
+	if err != nil {
+		return entry, base, nil, err
+	}
+	full := s.app.nativePath(s.local, entry.Path)
+	fi, err := os.Lstat(full)
+	if err != nil {
+		return entry, base, nil, fmt.Errorf("reading the installed skill: %w", err)
+	}
+	if !fi.IsDir() {
+		return entry, base, nil, errors.New("the managed skill path is no longer a directory")
+	}
+	root, err := os.OpenRoot(full)
+	if err != nil {
+		return entry, base, nil, err
+	}
+	defer root.Close()
+	if err := verifySkillMarker(root, entry); err != nil {
+		return entry, base, nil, err
+	}
+	var fsys fs.FS = skillPatchFS{FS: root.FS(), local: entry.Local}
+	if filter != nil {
+		fsys = filter(root.FS(), entry.Local)
+	}
+	changes, err := bundle.Snapshot(fsys)
+	if err != nil {
+		return entry, base, nil, err
+	}
+	check, err := store.Read()
+	if err != nil {
+		return entry, base, nil, err
+	}
+	current, ok := check.Find(entry.ID)
+	if !ok || current.Version != entry.Version || current.Digest != entry.Digest || !current.At.Equal(entry.At) {
+		return entry, base, nil, errors.New("the installation changed while it was read; preview again")
+	}
+	return entry, base, changes, nil
 }
 
 func (s skillMCP) installedBase(ctx context.Context, in skillArgs, entry manifest.Entry, origin *manifest.Source) (sync.SkillBase, error) {

@@ -11,6 +11,7 @@
 - **多支持两个 AI 工具：Pi 和 DeepSeek Harness。** 都能收到 Skill。DeepSeek Harness 还会读 `~/.agents/skills`，Codex 已经装在那里的 Skill 不会再写第二份。在 macOS 上用 Pi 1.5.2 和 DeepSeek Harness 0.2.2-rc.5 核对过。
 - **本地账号密码的最短长度成为平台设置。** 管理员可以在「设置」里选 8 到 12 个字符；默认仍是 12，上限仍是 256。只检查新设的密码（首次设置、邀请、改密码、`rgd-server reset-admin`），已有的密码照常可用。
 - **`rgd mcp skills`：本机的 Skill MCP 服务。** AI 工具可以列出本人能用的 Skill、预览安装某一个，并把已安装 Skill 的本机改动导出成 Git 补丁，不向外发送任何内容。安装要加 `--allow-install`，而且只执行预览过的那份计划。
+- **Skill MCP：提交草稿，以及把 Skill 交给 Git 管理。** 加上 `--draft-source <目录>`（可写多次），AI 工具可以预览本机的 Skill 并提交为草稿；再加 `--allow-draft-update`，也能提交已发布 Skill 的本机改动。只读取写明的目录，预览 10 分钟内有效、提交的正是列出的那些文件，没有人发布就不会生效。管理员可以把上传的 Skill 绑定到内容完全相同的资源仓库。控制台多了一页接入说明。
 
 ### 需要注意
 

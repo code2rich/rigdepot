@@ -11,6 +11,7 @@ One section per version, newest first. The text under a version's heading is tha
 - **Two more AI tools: Pi and DeepSeek Harness.** Both receive skills. DeepSeek Harness also reads `~/.agents/skills`, so a skill already there for Codex is not written a second time. Checked with Pi 1.5.2 and DeepSeek Harness 0.2.2-rc.5 on macOS.
 - **The shortest local account password is a platform setting.** Administrators choose 8 to 12 characters under Settings; the default stays 12 and the maximum 256. It applies to new passwords (setup, invitations, password changes, `rgd-server reset-admin`); existing passwords keep working.
 - **`rgd mcp skills`: a local MCP server for skills.** An AI tool can list the skills a person can use, preview the installation of one skill, and export local edits of an installed skill as a Git patch. Nothing leaves the computer. Installing needs `--allow-install`, and applies only the plan that was previewed.
+- **Skills MCP: submit drafts, and hand a skill over to Git.** With `--draft-source <dir>` (repeatable), an AI tool can preview a local skill and submit it as a draft; with `--allow-draft-update` also local edits of a published skill. Only the named directories are read, a preview lasts 10 minutes and covers exactly the files it lists, and nothing is published without a person. Administrators can bind an uploaded skill to a resource repository that holds the identical content. The console has a page with the setup steps.
 
 ### Needs attention
 

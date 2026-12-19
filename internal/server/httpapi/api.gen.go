@@ -3902,6 +3902,27 @@ type UpdateResourceParams struct {
 	IfMatch IfMatch `json:"If-Match"`
 }
 
+// AdoptSkillSourceJSONBody defines body for AdoptSkillSource for application/json ContentType.
+type AdoptSkillSourceJSONBody struct {
+	Commit string `json:"commit"`
+
+	// SourceEtag The object's current ETag; send it in `If-Match` to change the object.
+	//
+	// Example: "r-unit-testing-17"
+	SourceEtag Etag `json:"source_etag"`
+
+	// SourceId An object's id, a UUIDv7.
+	//
+	// Example: 0193a4b2-6c1e-7a00-8000-000000000011
+	SourceId Id `json:"source_id"`
+}
+
+// AdoptSkillSourceParams defines parameters for AdoptSkillSource.
+type AdoptSkillSourceParams struct {
+	// IfMatch The managed resource ETag. Missing is `428`; stale is `412`.
+	IfMatch *Etag `json:"If-Match,omitempty"`
+}
+
 // DisableResourceParams defines parameters for DisableResource.
 type DisableResourceParams struct {
 	// IfMatch The ETag the change is based on. Missing is `428`; outdated is `412`.
@@ -3933,6 +3954,14 @@ type UploadDraftBundleParams struct {
 type GetDraftFileParams struct {
 	// Path The file's path inside the resource, with forward slashes.
 	Path FilePath `form:"path" json:"path"`
+}
+
+// UpdateSkillDraftParams defines parameters for UpdateSkillDraft.
+type UpdateSkillDraftParams struct {
+	BaseVersion int `form:"base_version" json:"base_version"`
+
+	// IfMatch The managed resource ETag from the preview. Missing is `428`; stale is `412`.
+	IfMatch *string `json:"If-Match,omitempty"`
 }
 
 // EnableResourceParams defines parameters for EnableResource.
@@ -4076,6 +4105,9 @@ type PutProductMemberJSONRequestBody = PutMemberRequest
 
 // UpdateResourceJSONRequestBody defines body for UpdateResource for application/json ContentType.
 type UpdateResourceJSONRequestBody = UpdateResourceRequest
+
+// AdoptSkillSourceJSONRequestBody defines body for AdoptSkillSource for application/json ContentType.
+type AdoptSkillSourceJSONRequestBody AdoptSkillSourceJSONBody
 
 // DisableResourceJSONRequestBody defines body for DisableResource for application/json ContentType.
 type DisableResourceJSONRequestBody = ReasonRequest
@@ -4343,6 +4375,9 @@ type ServerInterface interface {
 	// UpdateResource Change who gets a resource and how
 	// (PATCH /api/v1/resources/{code})
 	UpdateResource(w http.ResponseWriter, r *http.Request, code ResourceCode, params UpdateResourceParams)
+	// AdoptSkillSource Attach a published uploaded skill to a resource repository
+	// (POST /api/v1/resources/{code}/adopt-source)
+	AdoptSkillSource(w http.ResponseWriter, r *http.Request, code ResourceCode, params AdoptSkillSourceParams)
 	// DisableResource Take a resource out of everyone's computers
 	// (POST /api/v1/resources/{code}/disable)
 	DisableResource(w http.ResponseWriter, r *http.Request, code ResourceCode, params DisableResourceParams)
@@ -4364,6 +4399,12 @@ type ServerInterface interface {
 	// GetDraftFile One file of the draft
 	// (GET /api/v1/resources/{code}/draft/file)
 	GetDraftFile(w http.ResponseWriter, r *http.Request, code ResourceCode, params GetDraftFileParams)
+	// CreateSkillDraft Create the first draft of a local skill
+	// (PUT /api/v1/resources/{code}/draft/intake)
+	CreateSkillDraft(w http.ResponseWriter, r *http.Request, code ResourceCode)
+	// UpdateSkillDraft Submit local edits as a draft of a published skill
+	// (PUT /api/v1/resources/{code}/draft/update)
+	UpdateSkillDraft(w http.ResponseWriter, r *http.Request, code ResourceCode, params UpdateSkillDraftParams)
 	// EnableResource Bring a disabled resource back
 	// (POST /api/v1/resources/{code}/enable)
 	EnableResource(w http.ResponseWriter, r *http.Request, code ResourceCode, params EnableResourceParams)
@@ -6686,6 +6727,56 @@ func (siw *ServerInterfaceWrapper) UpdateResource(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// AdoptSkillSource operation middleware
+func (siw *ServerInterfaceWrapper) AdoptSkillSource(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "code" -------------
+	var code ResourceCode
+
+	err = runtime.BindStyledParameterWithOptions("simple", "code", r.PathValue("code"), &code, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "code", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdoptSkillSourceParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch Etag
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdoptSkillSource(w, r, code, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DisableResource operation middleware
 func (siw *ServerInterfaceWrapper) DisableResource(w http.ResponseWriter, r *http.Request) {
 
@@ -6992,6 +7083,95 @@ func (siw *ServerInterfaceWrapper) GetDraftFile(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetDraftFile(w, r, code, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateSkillDraft operation middleware
+func (siw *ServerInterfaceWrapper) CreateSkillDraft(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "code" -------------
+	var code ResourceCode
+
+	err = runtime.BindStyledParameterWithOptions("simple", "code", r.PathValue("code"), &code, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "code", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateSkillDraft(w, r, code)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateSkillDraft operation middleware
+func (siw *ServerInterfaceWrapper) UpdateSkillDraft(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "code" -------------
+	var code ResourceCode
+
+	err = runtime.BindStyledParameterWithOptions("simple", "code", r.PathValue("code"), &code, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "code", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateSkillDraftParams
+
+	// ------------- Required query parameter "base_version" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "base_version", r.URL.Query(), &params.BaseVersion, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "base_version"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "base_version", Err: err})
+		}
+		return
+	}
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateSkillDraft(w, r, code, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8071,6 +8251,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/resources/{code}/draft", wrapper.GetDraft)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/resources/{code}/draft", wrapper.PutDraft)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/resources/{code}/draft/bundle", wrapper.UploadDraftBundle)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/resources/{code}/draft/intake", wrapper.CreateSkillDraft)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/resources/{code}/adopt-source", wrapper.AdoptSkillSource)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/resources/{code}/draft/update", wrapper.UpdateSkillDraft)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/resources/{code}/draft/file", wrapper.GetDraftFile)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/resources/{code}/draft/diff", wrapper.GetDraftDiff)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/resources/{code}/publish", wrapper.PublishResource)
@@ -11324,6 +11507,95 @@ func (response UpdateResourcedefaultApplicationProblemPlusJSONResponse) VisitUpd
 	return err
 }
 
+type AdoptSkillSourceRequestObject struct {
+	Code   ResourceCode `json:"code"`
+	Params AdoptSkillSourceParams
+	Body   *AdoptSkillSourceJSONRequestBody
+}
+
+type AdoptSkillSourceResponseObject interface {
+	VisitAdoptSkillSourceResponse(w http.ResponseWriter) error
+}
+
+type AdoptSkillSource200ResponseHeaders struct {
+	ETag *string
+}
+
+type AdoptSkillSource200JSONResponse struct {
+	Body    ManagedResource
+	Headers AdoptSkillSource200ResponseHeaders
+}
+
+func (response AdoptSkillSource200JSONResponse) VisitAdoptSkillSourceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdoptSkillSource412ApplicationProblemPlusJSONResponse struct {
+	PreconditionFailedApplicationProblemPlusJSONResponse
+}
+
+func (response AdoptSkillSource412ApplicationProblemPlusJSONResponse) VisitAdoptSkillSourceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PreconditionFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdoptSkillSource428ApplicationProblemPlusJSONResponse struct {
+	PreconditionRequiredApplicationProblemPlusJSONResponse
+}
+
+func (response AdoptSkillSource428ApplicationProblemPlusJSONResponse) VisitAdoptSkillSourceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PreconditionRequiredApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(428)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdoptSkillSourcedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response AdoptSkillSourcedefaultApplicationProblemPlusJSONResponse) VisitAdoptSkillSourceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type DisableResourceRequestObject struct {
 	Code   ResourceCode `json:"code"`
 	Params DisableResourceParams
@@ -11874,6 +12146,165 @@ type GetDraftFiledefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetDraftFiledefaultApplicationProblemPlusJSONResponse) VisitGetDraftFileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSkillDraftRequestObject struct {
+	Code ResourceCode `json:"code"`
+	Body io.Reader
+}
+
+type CreateSkillDraftResponseObject interface {
+	VisitCreateSkillDraftResponse(w http.ResponseWriter) error
+}
+
+type CreateSkillDraft201ResponseHeaders struct {
+	ETag *string
+}
+
+type CreateSkillDraft201JSONResponse struct {
+	Body    Draft
+	Headers CreateSkillDraft201ResponseHeaders
+}
+
+func (response CreateSkillDraft201JSONResponse) VisitCreateSkillDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSkillDraft409ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateSkillDraft409ApplicationProblemPlusJSONResponse) VisitCreateSkillDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSkillDraftdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateSkillDraftdefaultApplicationProblemPlusJSONResponse) VisitCreateSkillDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateSkillDraftRequestObject struct {
+	Code   ResourceCode `json:"code"`
+	Params UpdateSkillDraftParams
+	Body   io.Reader
+}
+
+type UpdateSkillDraftResponseObject interface {
+	VisitUpdateSkillDraftResponse(w http.ResponseWriter) error
+}
+
+type UpdateSkillDraft200ResponseHeaders struct {
+	ETag *string
+}
+
+type UpdateSkillDraft200JSONResponse struct {
+	Body    Draft
+	Headers UpdateSkillDraft200ResponseHeaders
+}
+
+func (response UpdateSkillDraft200JSONResponse) VisitUpdateSkillDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateSkillDraft412ApplicationProblemPlusJSONResponse struct {
+	PreconditionFailedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateSkillDraft412ApplicationProblemPlusJSONResponse) VisitUpdateSkillDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PreconditionFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateSkillDraft428ApplicationProblemPlusJSONResponse struct {
+	PreconditionRequiredApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateSkillDraft428ApplicationProblemPlusJSONResponse) VisitUpdateSkillDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PreconditionRequiredApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(428)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateSkillDraftdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UpdateSkillDraftdefaultApplicationProblemPlusJSONResponse) VisitUpdateSkillDraftResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -13741,6 +14172,9 @@ type StrictServerInterface interface {
 	// UpdateResource Change who gets a resource and how
 	// (PATCH /api/v1/resources/{code})
 	UpdateResource(ctx context.Context, request UpdateResourceRequestObject) (UpdateResourceResponseObject, error)
+	// AdoptSkillSource Attach a published uploaded skill to a resource repository
+	// (POST /api/v1/resources/{code}/adopt-source)
+	AdoptSkillSource(ctx context.Context, request AdoptSkillSourceRequestObject) (AdoptSkillSourceResponseObject, error)
 	// DisableResource Take a resource out of everyone's computers
 	// (POST /api/v1/resources/{code}/disable)
 	DisableResource(ctx context.Context, request DisableResourceRequestObject) (DisableResourceResponseObject, error)
@@ -13762,6 +14196,12 @@ type StrictServerInterface interface {
 	// GetDraftFile One file of the draft
 	// (GET /api/v1/resources/{code}/draft/file)
 	GetDraftFile(ctx context.Context, request GetDraftFileRequestObject) (GetDraftFileResponseObject, error)
+	// CreateSkillDraft Create the first draft of a local skill
+	// (PUT /api/v1/resources/{code}/draft/intake)
+	CreateSkillDraft(ctx context.Context, request CreateSkillDraftRequestObject) (CreateSkillDraftResponseObject, error)
+	// UpdateSkillDraft Submit local edits as a draft of a published skill
+	// (PUT /api/v1/resources/{code}/draft/update)
+	UpdateSkillDraft(ctx context.Context, request UpdateSkillDraftRequestObject) (UpdateSkillDraftResponseObject, error)
 	// EnableResource Bring a disabled resource back
 	// (POST /api/v1/resources/{code}/enable)
 	EnableResource(ctx context.Context, request EnableResourceRequestObject) (EnableResourceResponseObject, error)
@@ -15950,6 +16390,40 @@ func (sh *strictHandler) UpdateResource(w http.ResponseWriter, r *http.Request, 
 	}
 }
 
+// AdoptSkillSource operation middleware
+func (sh *strictHandler) AdoptSkillSource(w http.ResponseWriter, r *http.Request, code ResourceCode, params AdoptSkillSourceParams) {
+	var request AdoptSkillSourceRequestObject
+
+	request.Code = code
+	request.Params = params
+
+	var body AdoptSkillSourceJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AdoptSkillSource(ctx, request.(AdoptSkillSourceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdoptSkillSource")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AdoptSkillSourceResponseObject); ok {
+		if err := validResponse.VisitAdoptSkillSourceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // DisableResource operation middleware
 func (sh *strictHandler) DisableResource(w http.ResponseWriter, r *http.Request, code ResourceCode, params DisableResourceParams) {
 	var request DisableResourceRequestObject
@@ -16146,6 +16620,63 @@ func (sh *strictHandler) GetDraftFile(w http.ResponseWriter, r *http.Request, co
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetDraftFileResponseObject); ok {
 		if err := validResponse.VisitGetDraftFileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateSkillDraft operation middleware
+func (sh *strictHandler) CreateSkillDraft(w http.ResponseWriter, r *http.Request, code ResourceCode) {
+	var request CreateSkillDraftRequestObject
+
+	request.Code = code
+
+	request.Body = r.Body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateSkillDraft(ctx, request.(CreateSkillDraftRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateSkillDraft")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateSkillDraftResponseObject); ok {
+		if err := validResponse.VisitCreateSkillDraftResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateSkillDraft operation middleware
+func (sh *strictHandler) UpdateSkillDraft(w http.ResponseWriter, r *http.Request, code ResourceCode, params UpdateSkillDraftParams) {
+	var request UpdateSkillDraftRequestObject
+
+	request.Code = code
+	request.Params = params
+
+	request.Body = r.Body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateSkillDraft(ctx, request.(UpdateSkillDraftRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateSkillDraft")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateSkillDraftResponseObject); ok {
+		if err := validResponse.VisitUpdateSkillDraftResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

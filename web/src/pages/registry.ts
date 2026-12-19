@@ -78,6 +78,13 @@ export const NAV: readonly NavGroup[] = [
         icon: 'globe',
         component: lazy(() => import('./envs')),
       },
+      {
+        id: 'skills-mcp',
+        path: '/skills-mcp',
+        label: 'nav.skills_mcp',
+        icon: 'plug',
+        component: lazy(() => import('./skills-mcp')),
+      },
     ],
   },
   {
