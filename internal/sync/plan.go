@@ -191,8 +191,11 @@ type Plan struct {
 	Map    *EnvMap
 	Hidden []HiddenTool
 
-	fingerprint   string
-	priorSource   *manifest.Source
+	fingerprint string
+	priorSource *manifest.Source
+	// keepSource leaves the source in the manifest as it is: the plan is for one skill only, and
+	// what the last sync asked for (branch, directory, products) still describes the rest.
+	keepSource    bool
 	commit        string
 	branch        string
 	resourcePaths map[string]string
@@ -301,6 +304,9 @@ func (e *Engine) Plan(ctx context.Context, st *desired.State, opt Options) (*Pla
 	}
 	p := e.newPlan(m, tools)
 	p.Source = &manifest.Source{Type: st.Source.Type, URL: st.Source.URL}
+	if st.Source.Type == desired.SourceRepo {
+		p.Source.Ref, p.Source.Dir, p.Source.Products = st.Source.Ref, st.Source.Dir, slices.Clone(st.Source.Products)
+	}
 	p.priorSource, p.commit, p.branch = m.Source, st.Source.Commit, st.Source.Ref
 	p.resourcePaths = make(map[string]string)
 	for _, r := range st.Resources {

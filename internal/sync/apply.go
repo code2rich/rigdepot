@@ -252,8 +252,9 @@ func (s *Session) record(p *Plan, res *Result) error {
 			changed = true
 		}
 	}
-	if p.Source != nil && p.Source.Type != "" && (m.Source == nil || m.Source.Type != p.Source.Type || m.Source.URL != p.Source.URL) {
-		m.Source = &manifest.Source{Type: p.Source.Type, URL: p.Source.URL}
+	if !p.keepSource && p.Source != nil && p.Source.Type != "" && !m.Source.SameAs(p.Source) {
+		m.Source = &manifest.Source{Type: p.Source.Type, URL: p.Source.URL, Ref: p.Source.Ref, Dir: p.Source.Dir,
+			Products: slices.Clone(p.Source.Products)}
 		changed = true
 	}
 	if !changed {

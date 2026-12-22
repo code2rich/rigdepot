@@ -16,7 +16,6 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/code2rich/rigdepot/ext/adapter"
-	"github.com/code2rich/rigdepot/internal/brand"
 	"github.com/code2rich/rigdepot/internal/cliout"
 	"github.com/code2rich/rigdepot/internal/desired"
 	"github.com/code2rich/rigdepot/internal/executor"
@@ -83,6 +82,14 @@ func (a *app) runStatus(ctx context.Context, f statusFlags, code string) error {
 	// The repository is only needed to say what a sync would change. Without it, status still
 	// compares the disk with the manifest.
 	st, rem, err := a.resolveSource(ctx, l, f.src)
+	if errors.Is(err, errNoSource) {
+		// Nothing names a repository, but the last sync may have been "sync --repo": compare
+		// with what it asked for, and suggest commands that ask for it again.
+		if src, ok := lastRepoSource(l); ok {
+			f.src = src
+			st, rem, err = a.resolveSource(ctx, l, f.src)
+		}
+	}
 	var sourceErr string
 	switch {
 	case errors.Is(err, errNoSource):
@@ -122,6 +129,17 @@ func (a *app) runStatus(ctx context.Context, f statusFlags, code string) error {
 		return err
 	}
 	return statusExit(s, f.exitCode)
+}
+
+// lastRepoSource returns the resource repository the manifest says the last sync read, with
+// the branch, directory and products it asked for; false when the last sync read a server, or
+// the manifest names no source or cannot be read (status then says so in its own way).
+func lastRepoSource(l *local) (sourceFlags, bool) {
+	m, err := manifest.Open(l.data).Read()
+	if err != nil || m == nil || m.Source == nil || m.Source.Type != desired.SourceRepo || m.Source.URL == "" {
+		return sourceFlags{}, false
+	}
+	return sourceFlags{repo: m.Source.URL, branch: m.Source.Ref, dir: m.Source.Dir, products: slices.Clone(m.Source.Products)}, true
 }
 
 func statusExit(s *sync.Status, exitCode bool) error {
@@ -368,14 +386,6 @@ func (a *app) writeStatus(w io.Writer, l *local, s *sync.Status, st *desired.Sta
 			key = msg.StatusServer
 		}
 		v.head = append(v.head, a.out.Paint(cliout.Dim, a.p.T(key, i18n.V("source", src))))
-	case doc.SourceError == "" && s.LastSource != nil && s.LastSource.Type == desired.SourceRepo && s.LastSource.URL != "":
-		// Synced with --repo (or RGD_REPO) and nothing configured: say where the last sync came
-		// from and how to compare with it, not that there is no repository at all.
-		last := s.LastSource.URL
-		v.head = append(v.head,
-			a.out.Paint(cliout.Dim, a.p.T(msg.StatusLastSource, i18n.V("source", last))),
-			a.out.Paint(cliout.Dim, a.p.T(msg.StatusLastSourceHint, i18n.V("source", quoteArg(last)),
-				i18n.V("command", commandLine("status", sourceFlags{repo: last})), i18n.V("key", localconfig.KeyRepoURL))))
 	case doc.SourceError == "":
 		v.head = append(v.head, a.out.Paint(cliout.Dim, a.p.T(msg.StatusNoSource)))
 	default:
@@ -430,7 +440,7 @@ func (a *app) writeStatus(w io.Writer, l *local, s *sync.Status, st *desired.Sta
 			if len(e.Entry.Key) > 0 {
 				note = strings.Join(e.Entry.Key, ".") + " · " + note
 			}
-			cmd := brand.CLI + " sync --overwrite " + e.Entry.Resource
+			cmd := commandLine("sync --overwrite "+quoteArg(e.Entry.Resource), f.src)
 			switch e.State {
 			case sync.Modified:
 				note += " · " + a.p.T(msg.StatusHintModified, i18n.V("command", cmd))

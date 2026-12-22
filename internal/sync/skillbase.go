@@ -44,6 +44,7 @@ func (e *Engine) PlanSkill(ctx context.Context, st *desired.State, r desired.Res
 	if p.priorSource != nil && (p.priorSource.Type != p.Source.Type || p.priorSource.URL != p.Source.URL) {
 		return nil, fmt.Errorf("the installation manifest belongs to another source; use the original source or a separate %s data directory", brand.CLI)
 	}
+	p.keepSource = p.priorSource != nil
 	if len(p.Items) == 0 {
 		for _, t := range p.Tools {
 			if t.ID == tool && t.Status != ToolPlanned {

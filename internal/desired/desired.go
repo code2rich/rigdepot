@@ -20,6 +20,8 @@ type Source struct {
 	URL string
 	// Ref and Dir are what was asked for in a repository; Commit is what Ref pointed at.
 	Ref, Dir, Commit string
+	// Products are the products whose resources were asked for in a repository (Filter).
+	Products []string
 }
 
 // The values of Source.Type.
