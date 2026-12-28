@@ -67,9 +67,9 @@ func TestTheEnvironmentMapInTheRealTools(t *testing.T) {
 
 	r := w.sync(cliout.ExitOK, append([]string{"--plan"}, tools...)...)
 	inOrder(t, r.stdout,
-		"+ "+shown("~/.claude/skills/"+brand.Prefix+"shop-db")+"/", "reached only through "+brand.CLI,
+		"+ "+shown("~/.claude/skills/"+brand.Prefix+"shop-db/"), "reached only through "+brand.CLI,
 		"Environments",
-		"+ "+shown("~/.claude/skills/"+brand.Prefix+"environments")+"/", "environment map · 2 environments (test 1 · production 1)",
+		"+ "+shown("~/.claude/skills/"+brand.Prefix+"environments/"), "environment map · 2 environments (test 1 · production 1)",
 		"shop-db · list_tables", "test environment shop-test: not marked with statement: or writes:, so not given to the AI",
 		"shop-db · execute", "it writes, and a tool that writes is not given to the AI",
 	)

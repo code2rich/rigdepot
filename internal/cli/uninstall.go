@@ -205,7 +205,7 @@ func (a *app) removeData(l *local) (removed bool, kept string, left []string) {
 		_ = os.RemoveAll(l.data.Join(name))
 	}
 	if len(a.keptDirs(l)) > 0 {
-		kept = a.showData(l, home.KeptDir) + "/"
+		kept = a.asDir(a.showData(l, home.KeptDir))
 	} else {
 		_ = os.RemoveAll(l.data.Join(home.KeptDir))
 	}

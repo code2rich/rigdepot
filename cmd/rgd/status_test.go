@@ -22,14 +22,14 @@ func TestStatusAndDrift(t *testing.T) {
 	inOrder(t, r0.stdout, "No resource repository configured: compared with what was written only")
 	w.sync(cliout.ExitOK, "--yes-global")
 	r := w.must(cliout.ExitOK, "status", "--repo", w.repo)
-	inOrder(t, r.stdout, "Resource repository: ", "4 places written by rgd · 4 as written", "Installed", shown(unitDir)+"/")
+	inOrder(t, r.stdout, "Resource repository: ", "4 places written by rgd · 4 as written", "Installed", shown(unitDir+"/"))
 
 	// Changed.
 	w.write(unitSkill, w.read(unitSkill)+"my own line\n")
 	r = w.must(cliout.ExitPending, "status", "--repo", w.repo)
-	inOrder(t, r.stdout, "Changed on this computer (a sync does not overwrite it)", "! "+shown(unitDir)+"/", "rgd sync --overwrite unit-testing")
+	inOrder(t, r.stdout, "Changed on this computer (a sync does not overwrite it)", "! "+shown(unitDir+"/"), "rgd sync --overwrite unit-testing")
 	r = w.must(cliout.ExitPending, "status", "--repo", w.repo, "--diff")
-	inOrder(t, r.stdout, shown(unitDir)+"/  (- as the repository has it, + as it is on this computer)", "SKILL.md: changed", "+ my own line")
+	inOrder(t, r.stdout, shown(unitDir+"/")+"  (- as the repository has it, + as it is on this computer)", "SKILL.md: changed", "+ my own line")
 	doc := document(t, w.must(cliout.ExitPending, "--json", "status", "--repo", w.repo, "--diff"), "rgd.status/v1")
 	if s := doc["summary"].(map[string]any); s["modified"] != 1.0 || s["synced"] != 3.0 {
 		t.Errorf("summary %v", s)
@@ -47,7 +47,7 @@ func TestStatusAndDrift(t *testing.T) {
 	}
 	inOrder(t, r.stdout, "Last synced from "+w.repo+", which is not configured: compared with what was written only",
 		"To compare with it: \"rgd status --repo "+w.repo+"\". To use it every time: \"rgd config set repo.url "+w.repo+"\".",
-		"Changed on this computer", "Deleted on this computer (a sync does not put it back)", shown(reviewDir)+"/", "rgd sync --overwrite code-review")
+		"Changed on this computer", "Deleted on this computer (a sync does not put it back)", shown(reviewDir+"/"), "rgd sync --overwrite code-review")
 
 	// One resource only.
 	r = w.must(cliout.ExitPending, "status", "unit-testing")
@@ -75,7 +75,7 @@ func TestStatusAndDrift(t *testing.T) {
 	w.repoWrite("skills/unit-testing/SKILL.md", w.repoRead("skills/unit-testing/SKILL.md")+"new line\n")
 	w.commit()
 	r = w.must(cliout.ExitOK, "status", "--repo", w.repo)
-	inOrder(t, r.stdout, "Newer in the repository (a sync updates it)", shown(unitDir)+"/")
+	inOrder(t, r.stdout, "Newer in the repository (a sync updates it)", shown(unitDir+"/"))
 	w.must(cliout.ExitDiff, "status", "--repo", w.repo, "--exit-code")
 
 	// A repository that cannot be reached: status still compares with the manifest.
@@ -96,7 +96,7 @@ func TestStatusOfAnUnreadableEntry(t *testing.T) {
 	}
 	t.Cleanup(func() { os.Chmod(w.path(unitDir), 0o755) })
 	r := w.must(cliout.ExitStateUnknown, "status")
-	inOrder(t, r.stdout, "Cannot be read: state unknown", "? "+shown(unitDir)+"/")
+	inOrder(t, r.stdout, "Cannot be read: state unknown", "? "+shown(unitDir+"/"))
 	doc := document(t, w.must(cliout.ExitStateUnknown, "--json", "status"), "rgd.status/v1")
 	if s := doc["summary"].(map[string]any); s["unreadable"] != 1.0 {
 		t.Errorf("summary %v", s)

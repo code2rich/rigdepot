@@ -212,6 +212,7 @@ func importAndPublish(t *testing.T, srv *server, admin *browser, url string) {
 		LastPull *struct {
 			Result string `json:"result"`
 			Failed int    `json:"failed"`
+			Error  string `json:"error"`
 		} `json:"last_pull"`
 	}
 	admin.call(http.MethodPost, "/api/v1/sources", map[string]any{"name": "resources", "url": url, "branch": "main"}, http.StatusCreated, &source)

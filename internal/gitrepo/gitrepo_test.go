@@ -40,9 +40,10 @@ func TestMain(m *testing.M) {
 
 // repo is a fixture repository with a work tree, built with the real git.
 type repo struct {
-	t   *testing.T
-	git string
-	dir string
+	t           *testing.T
+	git         string
+	dir         string
+	executables []string // written with an executable bit, by slash-separated path
 }
 
 func newRepo(t *testing.T) *repo {
@@ -75,12 +76,18 @@ func (r *repo) write(name, content string, mode os.FileMode) {
 	if err := os.WriteFile(p, []byte(content), mode); err != nil {
 		r.t.Fatal(err)
 	}
+	if mode&0o111 != 0 {
+		r.executables = append(r.executables, name)
+	}
 }
 
 // commit stages everything and commits it; it returns the commit id.
 func (r *repo) commit(msg string) string {
 	r.t.Helper()
 	r.run("add", "--all")
+	for _, name := range r.executables { // a Windows file system has no executable bit to add
+		r.run("update-index", "--chmod=+x", name)
+	}
 	r.run("-c", "core.autocrlf=false", "commit", "--quiet", "--message", msg)
 	return r.run("rev-parse", "HEAD")
 }

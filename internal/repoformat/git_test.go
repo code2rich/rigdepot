@@ -80,7 +80,7 @@ func TestDigestIsTheSameForLFAndCRLFCheckouts(t *testing.T) {
 	gitRun(t, git, root, "-c", "core.autocrlf=true", "clone", "-q", src, crlf)
 	gitRun(t, git, crlf, "config", "core.autocrlf", "true")
 	gitRun(t, git, crlf, "config", "core.eol", "crlf")
-	gitRun(t, git, root, "-c", "core.autocrlf=false", "clone", "-q", src, lf)
+	gitRun(t, git, root, "-c", "core.autocrlf=false", "-c", "core.eol=lf", "clone", "-q", src, lf)
 
 	skill, err := os.ReadFile(filepath.Join(crlf, "skills", "unit-testing", "SKILL.md"))
 	if err != nil {
