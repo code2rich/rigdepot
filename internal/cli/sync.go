@@ -220,14 +220,14 @@ func (a *app) knowledgeGroup(l *local, st *desired.State, kept *sync.Local) grou
 	if kept == nil {
 		for _, r := range st.Resources {
 			if pl, ok := r.Spec.(kind.Pulled); ok {
-				g.lines = append(g.lines, line{mark: "+", style: cliout.Green, path: a.showData(l, home.KnowledgeDir, r.Ref.Code) + "/",
+				g.lines = append(g.lines, line{mark: "+", style: cliout.Green, path: a.asDir(a.showData(l, home.KnowledgeDir, r.Ref.Code)),
 					note: a.p.T(msg.SyncKnowledgeFrom, i18n.V("repo", pl.Pull().URL))})
 			}
 		}
 		return g
 	}
 	for _, pl := range kept.Knowledge {
-		ln := line{mark: "+", style: cliout.Green, path: a.showData(l, home.KnowledgeDir, pl.Resource.Code) + "/"}
+		ln := line{mark: "+", style: cliout.Green, path: a.asDir(a.showData(l, home.KnowledgeDir, pl.Resource.Code))}
 		if pl.Err != nil {
 			ln.mark, ln.style = "!", cliout.Yellow
 			ln.note = a.p.T(msg.SyncKnowledgeFailed, i18n.V("detail", pl.Err.Error()))
@@ -238,7 +238,7 @@ func (a *app) knowledgeGroup(l *local, st *desired.State, kept *sync.Local) grou
 		g.lines = append(g.lines, ln)
 	}
 	for _, code := range kept.KnowledgeRemoved {
-		g.lines = append(g.lines, line{mark: "-", style: cliout.Red, path: a.showData(l, home.KnowledgeDir, code) + "/"})
+		g.lines = append(g.lines, line{mark: "-", style: cliout.Red, path: a.asDir(a.showData(l, home.KnowledgeDir, code))})
 	}
 	return g
 }
@@ -428,7 +428,7 @@ func (a *app) asker(l *local, p *sync.Plan) func(sync.Consent) bool {
 		}
 		fmt.Fprint(a.out.Stderr(), "  "+a.out.Paint(cliout.Yellow, "?")+" "+a.p.T(msg.SyncAsk,
 			i18n.V("file", a.showTarget(l.userHome, c.File)), i18n.V("tool", names[c.Tool]),
-			i18n.V("keys", strings.Join(keys, ", ")), i18n.V("backup", a.showData(l, home.BackupDir)+"/"))+" ")
+			i18n.V("keys", strings.Join(keys, ", ")), i18n.V("backup", a.asDir(a.showData(l, home.BackupDir))))+" ")
 		answer, _ := in.ReadString('\n')
 		answer = strings.ToLower(strings.TrimSpace(answer))
 		return answer != "" && slices.Contains(yes, answer)

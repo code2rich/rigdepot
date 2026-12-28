@@ -16,6 +16,13 @@
 ### 需要注意
 
 - **资源没有草稿时，`PUT /api/v1/resources/{code}/draft` 和 `PUT /api/v1/resources/{code}/draft/bundle` 现在会拒绝过期的 `If-Match`。** 以前资源没有待发布的草稿时（例如刚发布过，或第一次创建），`If-Match` 会被忽略；现在两个接口都返回 `412 Precondition Failed`，免得客户端拿着旧草稿的 ETag 覆盖刚发布的内容。
+- **MCP 的请求头带个人密钥、地址又是别的电脑的明文 `http://` 时，现在是必须修复的问题。** 否则密钥会不加密地经过网络。请改用 `https://`；`localhost` 和回环地址仍可用 `http`。
+
+### 修复
+
+- `rgd sync --repo <地址>` 之后，`rgd status` 说没有配置资源仓库，提示的命令照着敲会失败。现在它和上次同步的仓库比对，命令带上 `--repo`、`--branch`、`--dir`、`--product`。
+- 在 Mac 上打的资源包（`tar` 或访达的「压缩」）因为 macOS 加的元数据（`._*`、`__MACOSX/`、`.DS_Store`）上传时被拒。现在服务端会去掉它们。
+- Windows 上 `sync`、`status`、`uninstall` 显示目录时混用两种分隔符（`%USERPROFILE%\.rigdepot\backup/`），现在统一以反斜杠结尾。找不到 Git 程序时，提示里的路径不再把反斜杠写成两个。
 
 ## 0.2.0（2026-12-03）
 

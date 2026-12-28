@@ -434,7 +434,7 @@ func (a *app) writeStatus(w io.Writer, l *local, s *sync.Status, st *desired.Sta
 			}
 			path := a.showTarget(l.userHome, e.Entry.Path)
 			if e.Entry.Op == manifest.OpTree {
-				path += "/"
+				path = a.asDir(path)
 			}
 			note := e.Entry.Resource + " · " + toolName(e.Entry.Tool)
 			if len(e.Entry.Key) > 0 {
@@ -489,7 +489,7 @@ func (a *app) writeStatus(w io.Writer, l *local, s *sync.Status, st *desired.Sta
 	if len(doc.Kept) > 0 {
 		kept := group{title: a.p.T(msg.StatusGroupKept)}
 		for _, k := range doc.Kept {
-			kept.lines = append(kept.lines, line{mark: " ", path: a.showData(l, strings.Split(k.Path, "/")...) + "/",
+			kept.lines = append(kept.lines, line{mark: " ", path: a.asDir(a.showData(l, strings.Split(k.Path, "/")...)),
 				note: a.p.T(msg.PlanNoteFiles, i18n.Count(k.Files))})
 		}
 		v.add(kept)

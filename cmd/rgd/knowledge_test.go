@@ -71,13 +71,13 @@ func TestAKnowledgeBaseIsFetchedWithThePersonsOwnGit(t *testing.T) {
 
 	w.must(cliout.ExitOK, "enable", "eng-handbook", "--repo", w.repo)
 	r := w.sync(cliout.ExitOK, "--plan")
-	inOrder(t, r.stdout, "Knowledge bases", "~/"+brand.Home+"/knowledge/eng-handbook/", "from "+address)
+	inOrder(t, r.stdout, "Knowledge bases", shown("~/"+brand.Home+"/knowledge/eng-handbook/"), "from "+address)
 	if len(lg.asked) > 0 {
 		t.Error("--plan fetched a knowledge base")
 	}
 
 	r = w.sync(cliout.ExitOK, "--yes-global")
-	inOrder(t, r.stdout, "Knowledge bases", "knowledge/eng-handbook/", "2 files")
+	inOrder(t, r.stdout, "Knowledge bases", shown("~/"+brand.Home+"/knowledge/eng-handbook/"), "2 files")
 	content := "~/" + brand.Home + "/knowledge/eng-handbook/"
 	if got := w.read(content + "naming.md"); !strings.Contains(got, "接口路径") {
 		t.Errorf("naming.md: %q", got)
@@ -93,7 +93,7 @@ func TestAKnowledgeBaseIsFetchedWithThePersonsOwnGit(t *testing.T) {
 	// The repository cannot be reached: the copy stays, and the person hears of it.
 	lg.repos[address] = filepath.Join(t.TempDir(), "gone")
 	r = w.sync(cliout.ExitPending, "--yes-global")
-	inOrder(t, r.stdout, "knowledge/eng-handbook/", "could not be fetched")
+	inOrder(t, r.stdout, shown("~/"+brand.Home+"/knowledge/eng-handbook/"), "could not be fetched")
 	if !w.exists(content + "naming.md") {
 		t.Error("a failed fetch removed the copy from before")
 	}

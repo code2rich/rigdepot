@@ -413,6 +413,14 @@ func (a *app) showData(l *local, rel ...string) string {
 	return cliout.ShowPath(l.data.Join(rel...), l.userHome, a.env.GOOS)
 }
 
+// asDir marks a shown path as a directory: it ends with the separator the rest of it uses.
+func (a *app) asDir(shown string) string {
+	if a.env.GOOS == "windows" {
+		return shown + `\`
+	}
+	return shown + "/"
+}
+
 // interactive reports whether a person can be asked: standard input and standard error are a
 // terminal and --non-interactive (RGD_NONINTERACTIVE) does not say otherwise.
 func (a *app) interactive(cfg *localconfig.Config) bool {
