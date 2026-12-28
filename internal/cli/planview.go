@@ -384,11 +384,7 @@ func (a *app) detectedLine(p *sync.Plan) string {
 func (a *app) targetPath(l *local, it sync.Item) string {
 	p := a.showTarget(l.userHome, it.Target.Path)
 	if it.Target.Op == manifest.OpTree {
-		sep := "/"
-		if a.env.GOOS == "windows" {
-			sep = `\`
-		}
-		p += sep
+		p = a.asDir(p)
 	}
 	return p
 }
@@ -427,7 +423,7 @@ func (a *app) itemLine(l *local, p *sync.Plan, names map[string]string, it sync.
 			notes = append(notes, a.p.T(msg.PlanNoteKeyChange, i18n.V("key", key)))
 		}
 		if it.Action == sync.ActionOverwrite {
-			notes = append(notes, a.p.T(msg.PlanNoteOverwrite, i18n.V("kept", a.showData(l, home.KeptDir)+"/")))
+			notes = append(notes, a.p.T(msg.PlanNoteOverwrite, i18n.V("kept", a.asDir(a.showData(l, home.KeptDir)))))
 		}
 	case sync.ActionRevert:
 		ln.mark, ln.style = "-", cliout.Red
@@ -437,7 +433,7 @@ func (a *app) itemLine(l *local, p *sync.Plan, names map[string]string, it sync.
 			notes = append(notes, a.p.T(msg.PlanNoteRemove, i18n.V("resource", it.Resource.Code), i18n.V("tool", names[it.Tool])))
 		}
 		if it.Entry != nil && it.Observed.State == executor.Present && it.Observed.Digest != it.Entry.Digest {
-			notes = append(notes, a.p.T(msg.PlanNoteRemoveKept, i18n.V("kept", a.showData(l, home.KeptDir)+"/")))
+			notes = append(notes, a.p.T(msg.PlanNoteRemoveKept, i18n.V("kept", a.asDir(a.showData(l, home.KeptDir)))))
 		}
 		if len(it.SharedWith) > 0 {
 			notes = append(notes, a.p.T(msg.PlanNoteSharedLoses, i18n.V("tools", namesOf(it.SharedWith, names))))
@@ -481,8 +477,8 @@ func (a *app) changeGroups(l *local, p *sync.Plan, items []sync.Item) []group {
 	created.title = a.p.T(msg.PlanGroupNew, i18n.V("prefix", brand.Prefix))
 	updated.title = a.p.T(msg.PlanGroupUpdated)
 	removed.title = a.p.T(msg.PlanGroupRemoved)
-	global.title, global.warn = a.p.T(msg.PlanGroupGlobal, i18n.V("backup", a.showData(l, home.BackupDir)+"/")), true
-	globalAgreed.title = a.p.T(msg.PlanGroupGlobalAgreed, i18n.V("backup", a.showData(l, home.BackupDir)+"/"))
+	global.title, global.warn = a.p.T(msg.PlanGroupGlobal, i18n.V("backup", a.asDir(a.showData(l, home.BackupDir)))), true
+	globalAgreed.title = a.p.T(msg.PlanGroupGlobalAgreed, i18n.V("backup", a.asDir(a.showData(l, home.BackupDir))))
 	for _, it := range items {
 		if !it.Action.Changes() {
 			continue
@@ -503,7 +499,7 @@ func (a *app) changeGroups(l *local, p *sync.Plan, items []sync.Item) []group {
 	}
 	if p.Uninstall {
 		removed.title = a.p.T(msg.UninstallGroupRemoved)
-		globalAgreed.title = a.p.T(msg.UninstallGroupGlobal, i18n.V("backup", a.showData(l, home.BackupDir)+"/"))
+		globalAgreed.title = a.p.T(msg.UninstallGroupGlobal, i18n.V("backup", a.asDir(a.showData(l, home.BackupDir))))
 	}
 	return []group{created, updated, removed, global, globalAgreed}
 }

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"net"
 	"net/http"
 	"regexp"
 	"slices"
@@ -344,7 +345,14 @@ func TestPromWriterEscapes(t *testing.T) {
 // in a format Prometheus parses, with requests by route and status, jobs, the outbox and the
 // database pools.
 func TestMetricsEndpoint(t *testing.T) {
-	e, stdout, _ := testEnv(t, map[string]string{config.EnvName("METRICS_ADDR"): "localhost:0"})
+	// A port of its own: the address must differ from the one the server listens on, and the
+	// tests' resolver does not know "localhost" on Windows, whose hosts file leaves it out.
+	free, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	free.Close()
+	e, stdout, _ := testEnv(t, map[string]string{config.EnvName("METRICS_ADDR"): free.Addr().String()})
 	metricsAt := make(chan string, 1)
 	e.metricsListening = metricsAt
 	srv := startServe(t, e)

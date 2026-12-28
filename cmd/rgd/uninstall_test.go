@@ -30,7 +30,7 @@ func TestUninstallPlanToolAndKeepHome(t *testing.T) {
 	before := w.snapshot(true)
 	r = w.must(cliout.ExitOK, "uninstall", "--plan")
 	inOrder(t, r.stdout, "To be undone: 4 places · nothing has been changed yet",
-		"- "+shown("~/.otherai/skills/"+brand.Prefix+"jira")+"/",
+		"- "+shown("~/.otherai/skills/"+brand.Prefix+"jira/"),
 		"Global configuration: only the keys rgd added are removed", "~ "+shown(settings),
 		"Not touched: anything not in the manifest", `Run "rgd uninstall" to undo this`)
 	document(t, w.must(cliout.ExitOK, "--json", "uninstall", "--plan"), "rgd.plan/v1")
@@ -71,7 +71,7 @@ func TestUninstallKeepsChangedFiles(t *testing.T) {
 	w.sync(cliout.ExitOK, "--yes-global")
 	w.write(unitSkill, "my version\n")
 	r := w.must(cliout.ExitOK, "uninstall")
-	inOrder(t, r.stdout, "- "+shown(unitDir)+"/", "a copy goes to", "your changed versions are still in "+shown("~/"+brand.Home+"/kept/"))
+	inOrder(t, r.stdout, "- "+shown(unitDir+"/"), "a copy goes to", "your changed versions are still in "+shown("~/"+brand.Home+"/kept/"))
 	if w.exists(unitDir) {
 		t.Fatal("the changed skill was not removed")
 	}

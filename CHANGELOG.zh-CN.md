@@ -17,6 +17,10 @@
 
 - **资源没有草稿时，`PUT /api/v1/resources/{code}/draft` 和 `PUT /api/v1/resources/{code}/draft/bundle` 现在会拒绝过期的 `If-Match`。** 以前资源没有待发布的草稿时（例如刚发布过，或第一次创建），`If-Match` 会被忽略；现在两个接口都返回 `412 Precondition Failed`，免得客户端拿着旧草稿的 ETag 覆盖刚发布的内容。
 
+### 修复
+
+- Windows 上 `sync`、`status`、`uninstall` 显示目录时混用两种分隔符（`%USERPROFILE%\.rigdepot\backup/`），现在统一以反斜杠结尾。找不到 Git 程序时，提示里的路径不再把反斜杠写成两个。
+
 ## 0.2.0（2026-12-03）
 
 这一版加上了环境：资源仓库可以描述团队的开发、测试、预发、生产环境，以及其中的服务器和数据库，`rgd` 把它们写成一份给 AI 读的环境地图，并按环境的级别限制 AI 能用的 MCP 工具。这一版只有描述和按级别过滤，还没有访问能力：预发、生产不给 AI 任何工具，也没有授权和共享凭据的下发。

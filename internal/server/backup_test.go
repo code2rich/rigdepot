@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -342,13 +343,17 @@ func TestRestoreCheckFailures(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	noFile := "no such file"
+	if runtime.GOOS == "windows" {
+		noFile = "cannot find the file"
+	}
 	tests := []struct {
 		name string
 		file string
 		vars []string
 		want string
 	}{
-		{"missing", filepath.Join(dir, "missing.db"), nil, "no such file"},
+		{"missing", filepath.Join(dir, "missing.db"), nil, noFile},
 		{"not a database", junk, nil, "not a SQLite database"},
 		{"audit tampered with", tampered, nil, "tampered with"},
 		{"newer schema", newer, nil, "newer than this server"},

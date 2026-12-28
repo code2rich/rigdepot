@@ -54,6 +54,9 @@ func startServer(t *testing.T, dir string, env ...string) *server {
 		brand.EnvPrefix+"LISTEN="+addr,
 		brand.EnvPrefix+"DATA_DIR="+filepath.Join(dir, "server"),
 		brand.EnvPrefix+"SETUP_TOKEN="+setupToken,
+		// The system configuration of Git for Windows selects schannel, which ignores the
+		// GIT_SSL_CAINFO a test gives for its own git server.
+		"GIT_CONFIG_NOSYSTEM=1",
 	)
 	s.cmd.Env = append(s.cmd.Env, env...)
 	s.cmd.Stdout, s.cmd.Stderr = &s.log, &s.log

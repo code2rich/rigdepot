@@ -207,6 +207,7 @@ func TestMVPPath(t *testing.T) {
 			Result   string `json:"result"`
 			Imported int    `json:"imported"`
 			Failed   int    `json:"failed"`
+			Error    string `json:"error"`
 		} `json:"last_pull"`
 	}
 	admin.call(http.MethodPost, "/api/v1/sources", map[string]any{"name": "resources", "url": repoURL, "branch": "main"}, http.StatusCreated, &source)

@@ -141,7 +141,7 @@ func (f *Fetcher) notFound() error {
 	if f.git == "" {
 		return fmt.Errorf("%w: reading a repository directly needs Git, and no git program was found on PATH; install Git, or set %sGIT to the path of the git program", ErrNoGit, brand.EnvPrefix)
 	}
-	return fmt.Errorf("%w: the git program %q does not exist or cannot be run; install Git, or set %sGIT to the path of the git program", ErrNoGit, f.git, brand.EnvPrefix)
+	return fmt.Errorf("%w: the git program \"%s\" does not exist or cannot be run; install Git, or set %sGIT to the path of the git program", ErrNoGit, f.git, brand.EnvPrefix)
 }
 
 // Version returns what "git version" prints, for diagnostics.
