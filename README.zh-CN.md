@@ -21,10 +21,10 @@ Rigdepot 是一个面向使用 AI 编码 Agent 的软件团队的开源工具：
 **[在线演示](https://rigdepot.code2rich.com)** · [Discord](https://discord.gg/feGwwqs7x) · [下载](https://github.com/code2rich/rigdepot/releases) · [更新日志](CHANGELOG.zh-CN.md)
 
 <!--
-以后要加的徽章：CI。ci 工作流在三种运行环境上都通过之后（0.2.0 时 Windows 上还有测试失败），加上工作流状态徽章。
+以后要加的徽章：CI。ci 工作流在三种运行环境上都通过之后（0.2.1 起 Windows 也通过），加上工作流状态徽章。
 -->
 
-> **状态：0.2.0 已经发布（2026-12-03）。** 里面有命令行 `rgd`（M0）和带网页控制台的团队服务端 `rgd-server`（M1），这一版加上了环境：团队的环境、服务器、数据库写成给 AI 读的环境地图，MCP 工具按环境级别过滤。Windows 仍是预览，见[状态](#状态)和[更新日志](CHANGELOG.zh-CN.md)。
+> **状态：0.2.1 已经发布（2026-12-29）。** 里面有命令行 `rgd`（M0）和带网页控制台的团队服务端 `rgd-server`（M1），以及 0.2.0 起的环境：团队的环境、服务器、数据库写成给 AI 读的环境地图，MCP 工具按环境级别过滤。Windows 仍是预览，见[状态](#状态)和[更新日志](CHANGELOG.zh-CN.md)。
 
 ## 为什么
 
@@ -109,7 +109,7 @@ flowchart LR
 
 ## 状态
 
-M0（命令行）已经完成，M1（团队服务端）也几乎全部做好，两者都在当前版本 [0.2.0](https://github.com/code2rich/rigdepot/releases/tag/v0.2.0) 里。现在有什么，说准确：
+M0（命令行）已经完成，M1（团队服务端）也几乎全部做好，两者都在当前版本 [0.2.1](https://github.com/code2rich/rigdepot/releases/tag/v0.2.1) 里。现在有什么，说准确：
 
 | | 状态 |
 | --- | --- |
@@ -122,8 +122,8 @@ M0（命令行）已经完成，M1（团队服务端）也几乎全部做好，�
 | **`rgd-server` 还没有的** | 无人值守的初始化（`rgd-server setup --from`）。 |
 | **网页控制台** | M1 的全部页面，中英文，浅色和深色。0.2.0 起增加「环境」页。 |
 | **部署** | Docker Compose（SQLite 或 PostgreSQL）、容器镜像、带 systemd 的 Debian 和 RPM 包。文件在 [deploy/](deploy/)，部署指南是 [docs/deploy.zh-CN.md](docs/deploy.zh-CN.md)。 |
-| **版本发布** | [0.2.0](https://github.com/code2rich/rigdepot/releases/tag/v0.2.0)（2026-12-03）、[0.1.0](https://github.com/code2rich/rigdepot/releases/tag/v0.1.0)（2026-11-25），由 GitHub Actions 上的发布工作流构建并发布：macOS、Linux、Windows 的压缩包，Debian 和 RPM 安装包，容器镜像，Homebrew cask 和 Scoop 清单。 |
-| **CI** | `go run ./tools/dev check` 在 GitHub Actions 的 Linux、macOS、Windows 上跑。Linux 和 macOS 通过；Windows 上还有一些测试失败，所以 0.2.0 里 Windows 仍是预览。 |
+| **版本发布** | [0.2.1](https://github.com/code2rich/rigdepot/releases/tag/v0.2.1)（2026-12-29）、[0.2.0](https://github.com/code2rich/rigdepot/releases/tag/v0.2.0)（2026-12-03）、[0.1.0](https://github.com/code2rich/rigdepot/releases/tag/v0.1.0)（2026-11-25），由 GitHub Actions 上的发布工作流构建并发布：macOS、Linux、Windows 的压缩包，Debian 和 RPM 安装包，容器镜像，Homebrew cask 和 Scoop 清单。 |
+| **CI** | `go run ./tools/dev check` 在 GitHub Actions 的 Linux、macOS、Windows 上跑。三个系统都通过。 |
 | **后面的阶段** | 使用洞察、质量分、更多适配器（M2），见[路线图](#路线图)。 |
 
 ## 快速开始
@@ -214,7 +214,7 @@ rgd status
 | `rgd` | 支持 | 支持 | 支持 |
 | `rgd-server` | 只用于开发和试用 | 支持 | 不支持 |
 
-0.2.0 为六个目标都构建了。测试在 macOS 和 Linux（GitHub Actions 和容器）上通过。Windows 是预览：GitHub Actions 的 Windows 环境上还有一些测试失败，也还没有在任何一台真实的 Windows 机器上验证过。
+0.2.1 为六个目标都构建了。测试在 GitHub Actions 的 macOS、Linux、Windows 上都通过。Windows 仍是预览：还没有在任何一台真实的 Windows 机器上验证过。
 
 | AI 编码工具 | Skill | MCP | 工作流 | Agent | 核对过的版本 |
 | --- | --- | --- | --- | --- | --- |
