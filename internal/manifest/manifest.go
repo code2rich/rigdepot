@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -43,8 +44,23 @@ type Manifest struct {
 type Source struct {
 	Type string `json:"type"` // "server" or "repo"
 	URL  string `json:"url,omitempty"`
+	// Ref, Dir and Products are what was asked of a resource repository (--branch, --dir,
+	// --product, or their settings), so that status can compare with the same selection and
+	// suggest a sync that asks for it again. Empty for a server, and when not asked.
+	Ref      string   `json:"ref,omitempty"`
+	Dir      string   `json:"dir,omitempty"`
+	Products []string `json:"products,omitempty"`
 
 	extra map[string]json.RawMessage
+}
+
+// SameAs reports whether s and o name the same source with the same selection. What s keeps of
+// fields this version does not know is not compared.
+func (s *Source) SameAs(o *Source) bool {
+	if s == nil || o == nil {
+		return s == o
+	}
+	return s.Type == o.Type && s.URL == o.URL && s.Ref == o.Ref && s.Dir == o.Dir && slices.Equal(s.Products, o.Products)
 }
 
 // Entry is one place written. The fields are described in schema/manifest/v1.

@@ -117,3 +117,37 @@ func TestRecordLooksAtTheTargetAgain(t *testing.T) {
 		t.Error("the manifest records content the target does not have")
 	}
 }
+
+// Installing one skill keeps what the last sync asked for: the branch, directory and products in
+// the manifest describe everything else that is installed, and status suggests a sync with them.
+func TestOneSkillKeepsTheLastSyncsSelection(t *testing.T) {
+	w := newWorld(t)
+	r := newRepo().skill("unit-testing", "v1\n")
+	st := r.state(t, desired.Filter{})
+	st.Source.Ref, st.Source.Dir, st.Source.Products = "release", "resources", []string{"shop"}
+	w.run(st, Options{}, ConsentInput{})
+	want := w.manifest().Source
+	if want.Ref != "release" || want.Dir != "resources" || !slices.Equal(want.Products, []string{"shop"}) {
+		t.Fatalf("source after the sync: %+v", want)
+	}
+
+	one := r.skill("unit-testing", "v2\n").state(t, desired.Filter{})
+	s, err := w.eng.Lock(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Release()
+	p, err := w.eng.PlanSkill(ctx, one, one.Resources[0], "fakecode", Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Apply(ctx, p, p.Approve(ConsentInput{}, fixedNow())); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasSuffix(w.read(unitSkill), "v2\n") {
+		t.Fatal("the skill was not installed")
+	}
+	if got := w.manifest().Source; !got.SameAs(want) {
+		t.Errorf("source after installing one skill: %+v, want %+v", got, want)
+	}
+}

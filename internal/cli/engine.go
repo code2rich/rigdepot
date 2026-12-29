@@ -222,6 +222,7 @@ func (a *app) resolveSource(ctx context.Context, l *local, f sourceFlags) (*desi
 	if err != nil {
 		return nil, nil, err
 	}
+	ds.Products = slices.Clone(products)
 	return desired.FromRepo(repo, ds, desired.Filter{Products: products, Selection: sel}), nil, nil
 }
 

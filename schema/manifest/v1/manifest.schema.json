@@ -26,6 +26,19 @@
         "url": {
           "description": "The address of the server or repository.",
           "type": "string"
+        },
+        "ref": {
+          "description": "The branch, tag or commit asked of the repository, when one was.",
+          "type": "string"
+        },
+        "dir": {
+          "description": "The directory inside the repository that holds the resources, when one was named.",
+          "type": "string"
+        },
+        "products": {
+          "description": "The products whose resources were asked for, when any were.",
+          "type": "array",
+          "items": { "type": "string" }
         }
       }
     },

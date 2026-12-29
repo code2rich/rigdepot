@@ -39,15 +39,9 @@ func TestStatusAndDrift(t *testing.T) {
 	if err := os.RemoveAll(w.path(reviewDir)); err != nil {
 		t.Fatal(err)
 	}
-	// No repository configured, but the last sync named one: status says which, and how to
-	// compare with it, instead of that there is none.
+	// Without --repo, status compares with the repository the last sync read, and its hints name it.
 	r = w.must(cliout.ExitPending, "status")
-	if strings.Contains(r.stdout, "No resource repository configured") {
-		t.Errorf("status after sync --repo says no repository is configured:\n%s", r.stdout)
-	}
-	inOrder(t, r.stdout, "Last synced from "+w.repo+", which is not configured: compared with what was written only",
-		"To compare with it: \"rgd status --repo "+w.repo+"\". To use it every time: \"rgd config set repo.url "+w.repo+"\".",
-		"Changed on this computer", "Deleted on this computer (a sync does not put it back)", shown(reviewDir+"/"), "rgd sync --overwrite code-review")
+	inOrder(t, r.stdout, "Resource repository: "+w.repo, "Changed on this computer", "Deleted on this computer (a sync does not put it back)", shown(reviewDir+"/"), "rgd sync --overwrite code-review --repo "+w.repo)
 
 	// One resource only.
 	r = w.must(cliout.ExitPending, "status", "unit-testing")
@@ -83,6 +77,39 @@ func TestStatusAndDrift(t *testing.T) {
 	if !strings.Contains(r.stderr, "only what was written is compared") {
 		t.Errorf("stderr: %s", r.stderr)
 	}
+}
+
+// After "sync --repo", status without flags compares with what that sync asked for: the same
+// repository, branch and products, recorded in the manifest. Its hints ask for them again, so
+// that running one does not remove what only those products brought.
+func TestStatusUsesTheLastSyncsSelection(t *testing.T) {
+	w := newWorld(t)
+	w.repoWrite("skills/shop-checkout/SKILL.md", "---\nname: shop-checkout\n"+
+		"description: Use when changing the shop's checkout, to know which totals, taxes and coupons to check.\n---\n\n# Checkout\n")
+	w.repoWrite("skills/shop-checkout/meta.yaml", "name: Checkout\nscope: shop\npolicy: recommended\n")
+	w.commit()
+	w.sync(cliout.ExitOK, "--yes-global", "--branch", "main", "--product", "shop")
+	shopSkill := "~/.fakecode/skills/" + brand.Prefix + "shop-checkout/SKILL.md"
+
+	m := document(t, w.must(cliout.ExitOK, "--json", "status"), "rgd.status/v1")
+	if src, _ := m["source"].(map[string]any); src == nil || src["url"] != w.repo {
+		t.Errorf("source %v; want the repository of the last sync", m["source"])
+	}
+	// Nothing to change: the shop skill is wanted, because shop is asked for as before.
+	w.must(cliout.ExitOK, "status", "--exit-code")
+
+	w.write(shopSkill, w.read(shopSkill)+"mine\n")
+	r := w.must(cliout.ExitPending, "status")
+	hint := "rgd sync --overwrite shop-checkout --repo " + w.repo + " --branch main --product shop"
+	inOrder(t, r.stdout, "Resource repository: "+w.repo, hint)
+	inOrder(t, r.stdout, "rgd sync --plan --repo "+w.repo+" --branch main --product shop")
+
+	// The hint, run as printed, overwrites the change and keeps everything else.
+	w.must(cliout.ExitOK, strings.Fields(strings.TrimPrefix(hint, "rgd "))...)
+	if strings.Contains(w.read(shopSkill), "mine") {
+		t.Error("the hint did not overwrite the change")
+	}
+	w.must(cliout.ExitOK, "status", "--exit-code")
 }
 
 // An entry that cannot be read has an unknown state: exit code 9, and nothing is concluded about

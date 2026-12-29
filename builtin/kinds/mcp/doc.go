@@ -12,8 +12,10 @@
 // up in process lists, logs or a tool's configuration as text. A parsed server holds the
 // reference as structure, adapter.Value{Literal: "Bearer ", Secret: "JIRA_API_TOKEN"}; how it
 // is written into a tool is the adapter's business (in M0, the tool's own way of reading an
-// environment variable). The secrets a server refers to are reported through kind.SecretUser,
-// so that the core checks they are defined in rigdepot.yaml.
+// environment variable). A header with a secret needs an https URL: over plain http to another
+// computer the secret could be read on the way, so that is refused too; plain http to localhost
+// or a loopback address stays allowed. The secrets a server refers to are reported through
+// kind.SecretUser, so that the core checks they are defined in rigdepot.yaml.
 //
 // # Environment and database
 //

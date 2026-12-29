@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
+	"net/netip"
 	"net/url"
 	"regexp"
 	"slices"
@@ -269,6 +270,11 @@ func (mcpKind) Parse(ref resource.Ref, files fs.FS) (kind.Spec, error) {
 	}
 	s.env = values("env", f.Server.Env)
 	s.headers = values("headers", f.Server.Headers)
+	if name := headerSecret(s.headers); name != "" && plainHTTPOffMachine(s.url) {
+		problems = append(problems, fmt.Sprintf("server.url: %q is plain http, and the headers carry ${secret:%s}: "+
+			"anyone on the network between this computer and the server can read it. Use https; "+
+			"plain http is accepted only for a server on this computer (localhost, 127.0.0.1, ::1)", s.url, name))
+	}
 	slices.Sort(secrets)
 	s.secrets = secrets
 
@@ -294,6 +300,35 @@ func (mcpKind) Parse(ref resource.Ref, files fs.FS) (kind.Spec, error) {
 		return nil, fmt.Errorf("%s: %s", name, strings.Join(slices.Compact(problems), "; "))
 	}
 	return s, nil
+}
+
+// headerSecret returns the name of a secret one of the headers refers to (the first, in the
+// order of the header names), or "" when none does.
+func headerSecret(headers map[string]adapter.Value) string {
+	for _, k := range slices.Sorted(maps.Keys(headers)) {
+		if v := headers[k]; v.Secret != "" {
+			return v.Secret
+		}
+	}
+	return ""
+}
+
+// plainHTTPOffMachine reports whether raw is a plain http address of another computer: what
+// goes there can be read on the way. localhost and loopback addresses do not leave this
+// computer. A URL that does not parse is reported elsewhere.
+func plainHTTPOffMachine(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil || !strings.EqualFold(u.Scheme, "http") {
+		return false
+	}
+	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
+	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
+		return false
+	}
+	if ip, err := netip.ParseAddr(host); err == nil && ip.Unmap().IsLoopback() {
+		return false
+	}
+	return true
 }
 
 // secretAllowed reports whether a value at path may refer to a secret: the value of one

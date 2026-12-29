@@ -136,6 +136,42 @@ func TestSecretsOnlyWhereAllowed(t *testing.T) {
 	}
 }
 
+// A secret in a header goes to the server with every request: over plain http to another
+// computer it can be read on the way, so that is refused. On this computer it is not.
+func TestSecretHeadersNeedHTTPSOffThisComputer(t *testing.T) {
+	doc := func(url, header string) string {
+		return "meta: {name: x}\nserver:\n  type: http\n  url: " + url + "\n  headers: {A: \"" + header + "\"}\n"
+	}
+	cases := []struct {
+		name, url, header string
+		refused           bool
+	}{
+		{"http to another computer", "http://jira.example.com/mcp", "Bearer ${secret:JIRA_API_TOKEN}", true},
+		{"HTTP in capitals", "HTTP://jira.example.com/mcp", "${secret:JIRA_API_TOKEN}", true},
+		{"http to a private address", "http://10.0.0.5:8080/mcp", "${secret:JIRA_API_TOKEN}", true},
+		{"http to a name that only looks local", "http://localhost.example.com/mcp", "${secret:JIRA_API_TOKEN}", true},
+		{"https", "https://jira.example.com/mcp", "Bearer ${secret:JIRA_API_TOKEN}", false},
+		{"http to localhost", "http://localhost:8808/mcp", "${secret:JIRA_API_TOKEN}", false},
+		{"http to a .localhost name", "http://mcp.localhost/mcp", "${secret:JIRA_API_TOKEN}", false},
+		{"http to 127.0.0.1", "http://127.0.0.1:8808/mcp", "${secret:JIRA_API_TOKEN}", false},
+		{"http to another loopback address", "http://127.1.2.3/mcp", "${secret:JIRA_API_TOKEN}", false},
+		{"http to ::1", "http://[::1]:8808/mcp", "${secret:JIRA_API_TOKEN}", false},
+		{"http without a secret", "http://jira.example.com/mcp", "example-ai", false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			_, err := New().Parse(resource.Ref{Kind: resource.KindMCP, Code: "probe"},
+				fstest.MapFS{"probe.yaml": {Data: []byte(doc(c.url, c.header))}})
+			switch {
+			case c.refused && (err == nil || !strings.Contains(err.Error(), "server.url:") || !strings.Contains(err.Error(), "JIRA_API_TOKEN")):
+				t.Errorf("Parse: %v; want a refusal naming server.url and the secret", err)
+			case !c.refused && err != nil:
+				t.Errorf("Parse: %v; want it accepted", err)
+			}
+		})
+	}
+}
+
 // Which form each server takes, by what the tool supports and how the server is meant to be
 // delivered.
 func TestFormsByToolAndDelivery(t *testing.T) {
