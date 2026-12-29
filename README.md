@@ -22,10 +22,10 @@ Rigdepot is an open-source tool for software teams that use AI coding agents: it
 
 <!--
 Badge to revisit: CI. Add the workflow status badge once the ci workflow passes
-on all three runners (Windows tests still fail in 0.2.0).
+on all three runners (Windows does since 0.2.1).
 -->
 
-> **Status: 0.2.0 is out (2026-12-03).** It contains the command line `rgd` (M0) and the team server `rgd-server` with its web console (M1), and adds environments: your team's environments, servers and databases become an environment map for the AI, and MCP tools are filtered by environment tier. Windows is still a preview; see [Status](#status) and the [changelog](CHANGELOG.md).
+> **Status: 0.2.1 is out (2026-12-29).** It contains the command line `rgd` (M0) and the team server `rgd-server` with its web console (M1), with environments (since 0.2.0): your team's environments, servers and databases become an environment map for the AI, and MCP tools are filtered by environment tier. Windows is still a preview; see [Status](#status) and the [changelog](CHANGELOG.md).
 
 ## Why
 
@@ -110,7 +110,7 @@ How the code is laid out, and where a given change belongs, is described in [CON
 
 ## Status
 
-M0, the command line, is complete, and so is nearly all of M1, the team server. Both are in [0.2.0](https://github.com/code2rich/rigdepot/releases/tag/v0.2.0), the current release. To be exact about what exists:
+M0, the command line, is complete, and so is nearly all of M1, the team server. Both are in [0.2.1](https://github.com/code2rich/rigdepot/releases/tag/v0.2.1), the current release. To be exact about what exists:
 
 | | State |
 | --- | --- |
@@ -123,8 +123,8 @@ M0, the command line, is complete, and so is nearly all of M1, the team server. 
 | **Not in `rgd-server` yet** | Unattended setup (`rgd-server setup --from`). |
 | **Web console** | Every page of M1, in English and Chinese, light and dark. Since 0.2.0: the *Environments* page. |
 | **Deployment** | Docker Compose (SQLite or PostgreSQL), the container image, Debian and RPM packages with systemd. The files are in [deploy/](deploy/); the guide is [docs/deploy.md](docs/deploy.md). |
-| **Releases** | [0.2.0](https://github.com/code2rich/rigdepot/releases/tag/v0.2.0) (2026-12-03) and [0.1.0](https://github.com/code2rich/rigdepot/releases/tag/v0.1.0) (2026-11-25), built and published by the release workflow on GitHub Actions: archives for macOS, Linux and Windows, Debian and RPM packages, the container image, the Homebrew cask and the Scoop manifest. |
-| **CI** | `go run ./tools/dev check` runs on GitHub Actions on Linux, macOS and Windows. It passes on Linux and macOS; on Windows some tests still fail, which is why Windows is a preview in 0.2.0. |
+| **Releases** | [0.2.1](https://github.com/code2rich/rigdepot/releases/tag/v0.2.1) (2026-12-29), [0.2.0](https://github.com/code2rich/rigdepot/releases/tag/v0.2.0) (2026-12-03) and [0.1.0](https://github.com/code2rich/rigdepot/releases/tag/v0.1.0) (2026-11-25), built and published by the release workflow on GitHub Actions: archives for macOS, Linux and Windows, Debian and RPM packages, the container image, the Homebrew cask and the Scoop manifest. |
+| **CI** | `go run ./tools/dev check` runs on GitHub Actions on Linux, macOS and Windows. It passes on all three. |
 | **Later milestones** | Usage insight, quality scores and more adapters (M2); see the [roadmap](#roadmap). |
 
 ## Quick start
@@ -215,7 +215,7 @@ One executable and one data directory. A small team should be able to deploy it 
 | `rgd` | Supported | Supported | Supported |
 | `rgd-server` | Development and trials only | Supported | Not supported |
 
-0.2.0 is built for all six targets. The test suite passes on macOS and Linux (GitHub Actions and containers). Windows is a preview: some tests still fail on GitHub Actions' Windows runner, and nothing has been verified on a real Windows machine yet.
+0.2.1 is built for all six targets. The test suite passes on macOS, Linux and Windows on GitHub Actions. Windows is still a preview: nothing has been verified on a real Windows machine yet.
 
 | AI coding tool | Skills | MCP servers | Workflows | Agents | Verified against |
 | --- | --- | --- | --- | --- | --- |

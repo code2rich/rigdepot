@@ -1416,6 +1416,7 @@
   "settings.sources.saved": "Saved",
   "settings.sources.title": "Resource repositories",
   "settings.sources.token": "Read-only token",
+  "settings.sources.token_again": "The address is on another host, and the saved token is not taken along. Enter a token for the new host, or remove the saved one.",
   "settings.sources.token_clear": "Remove the saved token",
   "settings.sources.token_hint": "Stored encrypted and never shown again. A token that can only read is enough.",
   "settings.sources.token_ph": "<placeholder: read-only token>",

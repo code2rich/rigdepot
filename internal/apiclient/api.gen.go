@@ -5498,7 +5498,7 @@ type ClientInterface interface {
 
 	// UpdateSourceWithBody Change a resource repository
 	//
-	// The credential is write-only; `clear_credential` removes it. Only from the browser.
+	// The credential is write-only; `clear_credential` removes it. It is not taken along to another host: when `url` changes to one, the request must bring a `credential` for it or clear the stored one. Only from the browser.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -5507,7 +5507,7 @@ type ClientInterface interface {
 
 	// UpdateSource Change a resource repository
 	//
-	// The credential is write-only; `clear_credential` removes it. Only from the browser.
+	// The credential is write-only; `clear_credential` removes it. It is not taken along to another host: when `url` changes to one, the request must bring a `credential` for it or clear the stored one. Only from the browser.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -8325,7 +8325,7 @@ func (c *Client) GetSource(ctx context.Context, sourceId SourceId, reqEditors ..
 
 // UpdateSourceWithBody Change a resource repository
 //
-// The credential is write-only; `clear_credential` removes it. Only from the browser.
+// The credential is write-only; `clear_credential` removes it. It is not taken along to another host: when `url` changes to one, the request must bring a `credential` for it or clear the stored one. Only from the browser.
 //
 // Takes any type of body and a specified content type.
 //
@@ -8344,7 +8344,7 @@ func (c *Client) UpdateSourceWithBody(ctx context.Context, sourceId SourceId, pa
 
 // UpdateSource Change a resource repository
 //
-// The credential is write-only; `clear_credential` removes it. Only from the browser.
+// The credential is write-only; `clear_credential` removes it. It is not taken along to another host: when `url` changes to one, the request must bring a `credential` for it or clear the stored one. Only from the browser.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -15324,7 +15324,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateSourceWithBodyWithResponse Change a resource repository
 	//
-	// The credential is write-only; `clear_credential` removes it. Only from the browser.
+	// The credential is write-only; `clear_credential` removes it. It is not taken along to another host: when `url` changes to one, the request must bring a `credential` for it or clear the stored one. Only from the browser.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -15333,7 +15333,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateSourceWithResponse Change a resource repository
 	//
-	// The credential is write-only; `clear_credential` removes it. Only from the browser.
+	// The credential is write-only; `clear_credential` removes it. It is not taken along to another host: when `url` changes to one, the request must bring a `credential` for it or clear the stored one. Only from the browser.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -23609,7 +23609,7 @@ func (c *ClientWithResponses) GetSourceWithResponse(ctx context.Context, sourceI
 
 // UpdateSourceWithBodyWithResponse Change a resource repository
 //
-// The credential is write-only; `clear_credential` removes it. Only from the browser.
+// The credential is write-only; `clear_credential` removes it. It is not taken along to another host: when `url` changes to one, the request must bring a `credential` for it or clear the stored one. Only from the browser.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -23624,7 +23624,7 @@ func (c *ClientWithResponses) UpdateSourceWithBodyWithResponse(ctx context.Conte
 
 // UpdateSourceWithResponse Change a resource repository
 //
-// The credential is write-only; `clear_credential` removes it. Only from the browser.
+// The credential is write-only; `clear_credential` removes it. It is not taken along to another host: when `url` changes to one, the request must bring a `credential` for it or clear the stored one. Only from the browser.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

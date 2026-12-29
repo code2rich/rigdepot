@@ -8,6 +8,7 @@ import (
 	"errors"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -317,6 +318,34 @@ func TestWrongPasswordsLockTheAccount(t *testing.T) {
 	if !strings.Contains(e.reasons(t), "locked") {
 		t.Errorf("lock not in the audit log: %s", e.reasons(t))
 	}
+}
+
+// Attempts made side by side do not get past the lock: however many arrive at once, no more
+// passwords are checked than one after the other.
+func TestTheLockHoldsAgainstParallelAttempts(t *testing.T) {
+	e := newEnv(t, nil)
+	ctx := context.Background()
+	var wg sync.WaitGroup
+	var checked, lockedOut atomic.Int32
+	for range 40 {
+		wg.Go(func() {
+			switch _, err := e.svc.Login(ctx, "admin", "wrong"); kindOf(err) {
+			case kindOf(authn.ErrInvalidCredentials):
+				checked.Add(1)
+			case authn.KindLocked:
+				lockedOut.Add(1)
+			default:
+				t.Errorf("login: %v", err)
+			}
+		})
+	}
+	wg.Wait()
+	// Three are free, the fourth locks; the clock stands still.
+	if checked.Load() != 4 || lockedOut.Load() != 36 {
+		t.Errorf("%d passwords checked, %d refused by the lock; want 4 and 36", checked.Load(), lockedOut.Load())
+	}
+	e.clock.advance(time.Second)
+	e.login(t, "admin", adminPassword)
 }
 
 func (e *env) reasons(t *testing.T) string {

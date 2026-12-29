@@ -4,7 +4,9 @@
 
 One section per version, newest first. The text under a version's heading is that version's release notes on GitHub: `go run ./tools/dev release` publishes it, and a release candidate (`v0.2.0-rc.1`) uses the section of the version it leads to. Before 1.0, a minor version (`0.Y.0`) may include incompatible changes; they are listed under "Needs attention".
 
-## Unreleased
+## 0.2.1 (2026-12-29)
+
+This version fixes several ways a personal secret or a repository token could reach the wrong host, and is built with a Go version without the known vulnerabilities of the one before. Upgrading both the server and `rgd` is recommended. It also adds two AI tools and a local MCP server for skills.
 
 ### What is in it
 
@@ -18,6 +20,7 @@ One section per version, newest first. The text under a version's heading is tha
 - **`PUT /api/v1/resources/{code}/draft` and `PUT /api/v1/resources/{code}/draft/bundle` now reject stale `If-Match` headers when no draft exists.** Previously, `If-Match` was ignored if the resource had no pending draft (e.g., after publish or on initial creation); both endpoints now return `412 Precondition Failed` so clients do not overwrite a newly published state with a stale draft ETag.
 - **An MCP server that sends a personal secret in a header to a plain `http://` address on another computer is now a must-fix finding.** The secret would cross the network unencrypted. Use `https://`; `localhost` and loopback addresses may still use `http`.
 - **Redirects of an MCP server to another host, or from `https` to `http`, are no longer followed** by `rgd mcp run`, `serve` and `call`. If a server moved, put its new address into `server.url`. Redirects on the same host still work.
+- **A resource repository's token is no longer taken along to another host.** When its address changes to another host (or port), the change has to bring a token for it or remove the saved one; over the API, `PATCH /api/v1/sources/{source_id}` answers `credential: required` otherwise. When the repository's server redirects to another host, the pull fails and names that host: change the address. Redirects on the same host, such as after a rename, still work.
 
 ### Fixes
 
@@ -28,6 +31,9 @@ One section per version, newest first. The text under a version's heading is tha
 - Security: built with Go 1.26.12, and with go-jose 4.1.6 and golang.org/x/net 0.64.0, which fix known vulnerabilities in the versions used before.
 - `rgd mcp run` and `rgd mcp serve` kept running after the AI tool had closed its input when an MCP server did not answer. They now wait 5 seconds for outstanding answers. One HTTP server that accepted the connection and never answered also held up all the others behind `rgd mcp serve`; it is now given up after 30 seconds.
 - The deployment guide's command for running `rgd-server` commands in a package installation failed with "Permission denied" on `/etc/rigdepot/server.env`.
+- Security: the read-only token of a resource repository was sent to another host when the repository's server redirected there, or when an administrator changed the address and left the token.
+- Security: wrong passwords sent at the same moment could get past an account's lock, as each was counted only after it had been checked. They are now counted first.
+- A sign-in with the old password at the very moment the password was being changed could put the old password back.
 
 ## 0.2.0 (2026-12-03)
 

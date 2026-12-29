@@ -1270,7 +1270,7 @@ export interface paths {
         head?: never;
         /**
          * Change a resource repository
-         * @description The credential is write-only; `clear_credential` removes it. Only from the browser.
+         * @description The credential is write-only; `clear_credential` removes it. It is not taken along to another host: when `url` changes to one, the request must bring a `credential` for it or clear the stored one. Only from the browser.
          */
         patch: operations["updateSource"];
         trace?: never;

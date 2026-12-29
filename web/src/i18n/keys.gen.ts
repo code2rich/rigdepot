@@ -1467,6 +1467,7 @@ export type MessageKey =
   | "settings.sources.saved"
   | "settings.sources.title"
   | "settings.sources.token"
+  | "settings.sources.token_again"
   | "settings.sources.token_clear"
   | "settings.sources.token_hint"
   | "settings.sources.token_ph"

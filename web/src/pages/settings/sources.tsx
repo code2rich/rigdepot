@@ -233,6 +233,16 @@ function pullText(s: Source): string {
   })
 }
 
+/** hostOf is the host and port of an https address; the whole address when it is not one. */
+function hostOf(address: string): string {
+  try {
+    const u = new URL(address)
+    return u.protocol === 'https:' ? u.host : address
+  } catch {
+    return address
+  }
+}
+
 function SourceDialog(props: { source?: Source; onClose: () => void; onDone: (toast: string) => void }) {
   const s = props.source
   const [name, setName] = useState(s?.name ?? '')
@@ -245,7 +255,10 @@ function SourceDialog(props: { source?: Source; onClose: () => void; onDone: (to
   const [error, setError] = useState<unknown>(null)
   const [busy, setBusy] = useState(false)
   const urlOk = /^(https:\/\/|ssh:\/\/|[\w.-]+@[\w.-]+:)/.test(url.trim())
-  const ok = name.trim() && urlOk && branch.trim()
+  // The server does not take a saved token along to another host.
+  const needsToken =
+    !!s?.has_credential && urlOk && !credential && !clear && hostOf(url.trim()) !== hostOf(s.url)
+  const ok = name.trim() && urlOk && branch.trim() && !needsToken
 
   const submit = async (e: Event) => {
     e.preventDefault()
@@ -406,7 +419,9 @@ function SourceDialog(props: { source?: Source; onClose: () => void; onDone: (to
             onInput={(e) => setCredential(e.currentTarget.value)}
             placeholder={s?.has_credential ? t('settings.sources.token_set') : t('settings.sources.token_ph')}
           />
-          <p class="hint">{t('settings.sources.token_hint')}</p>
+          <p class="hint">
+            {needsToken ? t('settings.sources.token_again') : t('settings.sources.token_hint')}
+          </p>
           {s?.has_credential && (
             <label class="check" style={{ marginTop: '6px' }}>
               <input type="checkbox" checked={clear} onChange={(e) => setClear(e.currentTarget.checked)} />
