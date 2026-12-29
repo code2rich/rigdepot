@@ -293,24 +293,54 @@ func writeAttributes(repo string) error {
 // commit HEAD points at. HEAD is only asked for when it is needed, because a repository whose
 // HEAD names a branch that does not exist would otherwise fail every fetch. The address is passed on the command line instead of being stored as a remote, so
 // the cache never holds anything but objects and references.
-func (f *Fetcher) fetch(ctx context.Context, repo string, addr address, head bool, auth [][2]string) error {
-	args := []string{
-		"fetch", "--quiet", "--prune", "--force", "--no-tags", "--no-recurse-submodules",
-		"--", addr.arg,
-		"+refs/heads/*:refs/heads/*",
-		"+refs/tags/*:refs/tags/*",
-	}
-	if head {
-		args = append(args, "+HEAD:"+headRef)
-	}
-	if _, err := f.run(ctx, command{gitDir: repo, allow: addr.transport, args: args, shown: &addr, config: auth}); err != nil {
-		var ge *gitError
-		if errors.As(err, &ge) {
-			return fmt.Errorf("%w %s: %s", ErrFetch, addr.shown, ge.msg)
+func (f *Fetcher) fetch(ctx context.Context, repo string, addr address, head bool, auth *auth) error {
+	fetch := func(from address, trace string) error {
+		args := []string{
+			"fetch", "--quiet", "--prune", "--force", "--no-tags", "--no-recurse-submodules",
+			"--", from.arg,
+			"+refs/heads/*:refs/heads/*",
+			"+refs/tags/*:refs/tags/*",
 		}
+		if head {
+			args = append(args, "+HEAD:"+headRef)
+		}
+		_, err := f.run(ctx, command{gitDir: repo, allow: addr.transport, args: args, shown: &from, auth: auth, trace: trace})
 		return err
 	}
-	return nil
+	err := fetch(addr, "")
+	from := addr
+	for range maxRedirects {
+		var ge *gitError
+		if auth == nil || !errors.As(err, &ge) || !redirectStatus.MatchString(ge.msg) {
+			break
+		}
+		// Ask again with a trace, to learn where the redirect leads.
+		dir, terr := os.MkdirTemp(f.cacheDir, ".trace-")
+		if terr != nil {
+			return terr
+		}
+		file := filepath.Join(dir, "curl")
+		if abs, aerr := filepath.Abs(file); aerr == nil {
+			file = abs // git takes a relative path for a mistake
+		}
+		err = fetch(from, file)
+		trace, _ := os.ReadFile(file)
+		os.RemoveAll(dir)
+		if !errors.As(err, &ge) || !redirectStatus.MatchString(ge.msg) {
+			break
+		}
+		next, rerr := redirectedTo(from, trace)
+		if rerr != nil {
+			return fmt.Errorf("%w %s: %w", ErrFetch, addr.shown, rerr)
+		}
+		from = next
+		err = fetch(from, "")
+	}
+	var ge *gitError
+	if errors.As(err, &ge) {
+		return fmt.Errorf("%w %s: %s", ErrFetch, addr.shown, ge.msg)
+	}
+	return err
 }
 
 // resolve turns a reference into a commit id.

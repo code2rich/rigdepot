@@ -82,9 +82,8 @@ type command struct {
 	args   []string
 	stdout io.Writer // nil: collect and return it
 	shown  *address  // the address in args, to be replaced by its redacted form in messages
-	// config are configuration entries passed through the environment rather than with -c,
-	// because they carry a credential: their values never appear in messages either.
-	config [][2]string
+	auth   *auth     // the credential for the remote, or nil; never appears in messages
+	trace  string    // a file for git's trace of its HTTP requests, or ""
 }
 
 // run runs git with a timeout and returns what it printed on standard output. A failure carries
@@ -99,7 +98,14 @@ func (f *Fetcher) run(ctx context.Context, c command) ([]byte, error) {
 	}
 	args = append(args, c.args...)
 	cmd := exec.CommandContext(ctx, f.git, args...)
-	cmd.Env = withConfig(environment(c.allow), c.config)
+	cmd.Env = environment(c.allow)
+	if c.auth != nil {
+		cmd.Env = withConfig(cmd.Env, c.auth.config)
+	}
+	if c.trace != "" {
+		// Requests and headers only, with the credential left out.
+		cmd.Env = append(cmd.Env, "GIT_TRACE_CURL="+c.trace, "GIT_TRACE_CURL_NO_DATA=1", "GIT_TRACE_REDACT=1")
+	}
 	cmd.Stdin = nil // the null device: nothing to answer a prompt with
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
@@ -127,8 +133,10 @@ func (f *Fetcher) run(ctx context.Context, c command) ([]byte, error) {
 	if c.shown != nil && c.shown.arg != c.shown.shown {
 		msg = strings.ReplaceAll(msg, c.shown.arg, c.shown.shown)
 	}
-	for _, e := range c.config {
-		msg = strings.ReplaceAll(msg, e[1], "xxxxx")
+	if c.auth != nil {
+		for _, secret := range c.auth.secrets {
+			msg = strings.ReplaceAll(msg, secret, "xxxxx")
+		}
 	}
 	if msg == "" {
 		msg = err.Error()
