@@ -75,20 +75,41 @@ func (s *Service) putCredential(ctx context.Context, tx *dbx.Tx, userID, hash st
 	return err
 }
 
-// recordFailure counts a wrong password against userID in tx, locks the
-// account for lockFor of the new count, and returns the count.
-func (s *Service) recordFailure(ctx context.Context, tx *dbx.Tx, userID string) (int, error) {
-	var n int
-	if err := tx.QueryRowContext(ctx, `UPDATE local_credentials SET failed_attempts = failed_attempts + 1 WHERE user_id = ? RETURNING failed_attempts`,
-		userID).Scan(&n); err != nil {
-		return 0, err
-	}
-	var until any
-	if d := lockFor(n); d > 0 {
-		until = dbx.Millis(s.now().Add(d))
-	}
-	_, err := tx.ExecContext(ctx, `UPDATE local_credentials SET locked_until = ? WHERE user_id = ?`, until, userID)
-	return n, err
+// claimAttempt counts an attempt at userID's password before the password is checked, and locks
+// the account for lockFor of the new count. A right password clears both afterwards
+// (clearAttempts, putCredential). Counting first is what makes the lock hold against attempts
+// made side by side: checking a password takes long enough for many of them to pass a lock that
+// is only set once the first has failed.
+//
+// It returns the count, or how much longer the account is locked; nothing is counted then.
+func (s *Service) claimAttempt(ctx context.Context, userID string) (failures int, wait time.Duration, err error) {
+	err = s.db.InTx(ctx, func(tx *dbx.Tx) error {
+		now := s.now()
+		err := tx.QueryRowContext(ctx, `UPDATE local_credentials SET failed_attempts = failed_attempts + 1
+			WHERE user_id = ? AND (locked_until IS NULL OR locked_until <= ?) RETURNING failed_attempts`,
+			userID, dbx.Millis(now)).Scan(&failures)
+		if errors.Is(err, sql.ErrNoRows) {
+			cred, _, err := readCredential(ctx, tx, userID)
+			wait = max(cred.lockedFor(now), time.Millisecond)
+			return err
+		}
+		if err != nil {
+			return err
+		}
+		var until any
+		if d := lockFor(failures); d > 0 {
+			until = dbx.Millis(now.Add(d))
+		}
+		_, err = tx.ExecContext(ctx, `UPDATE local_credentials SET locked_until = ? WHERE user_id = ?`, until, userID)
+		return err
+	})
+	return failures, wait, err
+}
+
+// clearAttempts forgets the attempts counted against userID: the password was right.
+func clearAttempts(ctx context.Context, q dbx.Querier, userID string) error {
+	_, err := q.ExecContext(ctx, `UPDATE local_credentials SET failed_attempts = 0, locked_until = NULL WHERE user_id = ?`, userID)
+	return err
 }
 
 // userByName finds the account with exactly this account name (lower
@@ -175,7 +196,11 @@ func (s *Service) Login(ctx context.Context, username, password string) (SignedI
 		s.hasher.burn(ctx, password)
 		return SignedIn{}, refused(ErrInvalidCredentials, s.failedLogin(ctx, object, reasonNoPassword, nil))
 	}
-	if wait := cred.lockedFor(s.now()); wait > 0 {
+	failures, wait, err := s.claimAttempt(ctx, u.ID)
+	if err != nil {
+		return SignedIn{}, err
+	}
+	if wait > 0 {
 		return SignedIn{}, refused(locked(wait), s.failedLogin(ctx, object, reasonLocked, nil))
 	}
 	match, rehash, err := s.hasher.verify(ctx, cred.hash, password)
@@ -183,22 +208,13 @@ func (s *Service) Login(ctx context.Context, username, password string) (SignedI
 		return SignedIn{}, err
 	}
 	if !match {
-		var failures int
-		err := s.db.InTx(ctx, func(tx *dbx.Tx) error {
-			var err error
-			if failures, err = s.recordFailure(ctx, tx, u.ID); err != nil {
-				return err
-			}
-			_, err = s.audit.Append(ctx, tx, audit.Entry{
-				Category: audit.CategoryLogin, Method: MethodLocal, Actor: audit.Actor{Origin: audit.OriginWeb},
-				Action: ActionLogin, Object: object, Change: map[string]any{"failed_attempts": failures},
-				Result: audit.ResultDenied, Reason: reasonInvalidCredentials,
-			})
-			return err
-		})
-		return SignedIn{}, refused(ErrInvalidCredentials, err)
+		return SignedIn{}, refused(ErrInvalidCredentials,
+			s.failedLogin(ctx, object, reasonInvalidCredentials, map[string]any{"failed_attempts": failures}))
 	}
 	if u.Status != access.StatusActive && u.Status != access.StatusPending {
+		if err := clearAttempts(ctx, s.db, u.ID); err != nil {
+			return SignedIn{}, err
+		}
 		return SignedIn{}, refused(ErrDisabled, s.failedLogin(ctx, object, reasonDisabled, nil))
 	}
 
@@ -210,20 +226,33 @@ func (s *Service) Login(ctx context.Context, username, password string) (SignedI
 	}
 	var in SignedIn
 	err = s.db.InTx(ctx, func(tx *dbx.Tx) error {
-		if _, err := tx.ExecContext(ctx, `UPDATE local_credentials SET password_hash = ?, failed_attempts = 0, locked_until = NULL, last_login_at = ? WHERE user_id = ?`,
-			newHash, s.millis(), u.ID); err != nil {
+		// Only while the password is still the one that was checked: it can have been changed
+		// meanwhile, and this must neither sign in with the old one nor put it back.
+		res, err := tx.ExecContext(ctx, `UPDATE local_credentials SET password_hash = ?, failed_attempts = 0, locked_until = NULL, last_login_at = ?
+			WHERE user_id = ? AND password_hash = ?`, newHash, s.millis(), u.ID, cred.hash)
+		if err != nil {
 			return err
 		}
-		var err error
+		if n, err := res.RowsAffected(); err != nil {
+			return err
+		} else if n == 0 {
+			return errPasswordChanged
+		}
 		if in, err = s.startSession(ctx, tx, u.ID); err != nil {
 			return err
 		}
 		_, err = s.audit.Append(ctx, tx, loginEntry(u, nil))
 		return err
 	})
+	if errors.Is(err, errPasswordChanged) {
+		return SignedIn{}, refused(ErrInvalidCredentials, s.failedLogin(ctx, object, reasonInvalidCredentials, nil))
+	}
 	in.User = u
 	return in, err
 }
+
+// errPasswordChanged: the password was changed while a sign-in with the old one was being checked.
+var errPasswordChanged = errors.New("authn: the password changed during the sign-in")
 
 // FirstAdmin is the setup wizard's first administrator.
 type FirstAdmin struct {
@@ -316,9 +345,12 @@ func (s *Service) ChangePassword(ctx context.Context, c Caller, current, next st
 	case !ok:
 		return ErrNoPassword
 	}
-	if wait := cred.lockedFor(s.now()); wait > 0 {
+	lockedOut := func(wait time.Duration) error {
 		_, err := s.audit.Record(ctx, audit.Entry{Actor: actor, Action: ActionPasswordChange, Object: object, Result: audit.ResultDenied, Reason: reasonLocked})
 		return refused(locked(wait), err)
+	}
+	if wait := cred.lockedFor(s.now()); wait > 0 {
+		return lockedOut(wait)
 	}
 	minLen, err := s.effectiveMinPasswordLength(ctx)
 	if err != nil {
@@ -330,21 +362,21 @@ func (s *Service) ChangePassword(ctx context.Context, c Caller, current, next st
 	if len(current) > 4*MaxPasswordLength {
 		current = ""
 	}
+	failures, wait, err := s.claimAttempt(ctx, u.ID)
+	if err != nil {
+		return err
+	}
+	if wait > 0 {
+		return lockedOut(wait)
+	}
 	match, _, err := s.hasher.verify(ctx, cred.hash, current)
 	if err != nil {
 		return err
 	}
 	if !match {
-		err := s.db.InTx(ctx, func(tx *dbx.Tx) error {
-			failures, err := s.recordFailure(ctx, tx, u.ID)
-			if err != nil {
-				return err
-			}
-			_, err = s.audit.Append(ctx, tx, audit.Entry{
-				Actor: actor, Action: ActionPasswordChange, Object: object, Change: map[string]any{"failed_attempts": failures},
-				Result: audit.ResultDenied, Reason: reasonInvalidCredentials,
-			})
-			return err
+		_, err := s.audit.Record(ctx, audit.Entry{
+			Actor: actor, Action: ActionPasswordChange, Object: object, Change: map[string]any{"failed_attempts": failures},
+			Result: audit.ResultDenied, Reason: reasonInvalidCredentials,
 		})
 		return refused(invalid(access.FieldError{Field: "current_password", Code: "mismatch"}), err)
 	}
