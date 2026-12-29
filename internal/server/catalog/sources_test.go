@@ -314,8 +314,22 @@ func TestSourceCredentialIsSealedAndNeverShown(t *testing.T) {
 		t.Errorf("after rotation the fetcher got %+v", fake.got)
 	}
 
-	// Clearing it, and refusing one for ssh.
+	// It does not go along to another host; on the same one it stays.
 	cur := f.source(src.ID)
+	for _, u := range []string{"https://git.example.org/team/resources.git", "https://git.example.com:8443/team/resources.git"} {
+		_, err = f.svc.UpdateSource(ctx, f.as("admin"), src.ID, ptr(cur.ETag()), catalog.SourceChange{URL: &u})
+		assertField(t, err, "credential", "required")
+	}
+	cur, err = f.svc.UpdateSource(ctx, f.as("admin"), src.ID, ptr(cur.ETag()), catalog.SourceChange{URL: ptr("https://GIT.example.com:443/team/moved.git")})
+	if err != nil || !cur.HasCredential {
+		t.Fatalf("moving on the same host: %v %+v", err, cur)
+	}
+	cur, err = f.svc.UpdateSource(ctx, f.as("admin"), src.ID, ptr(cur.ETag()), catalog.SourceChange{URL: ptr("https://git.example.org/team/resources.git"), Credential: ptr("<placeholder-other-token>")})
+	if err != nil || !cur.HasCredential {
+		t.Fatalf("moving with a new credential: %v %+v", err, cur)
+	}
+
+	// Clearing it, and refusing one for ssh.
 	cleared, err := f.svc.UpdateSource(ctx, f.as("admin"), src.ID, ptr(cur.ETag()), catalog.SourceChange{ClearCredential: true})
 	if err != nil || cleared.HasCredential {
 		t.Fatalf("clear: %v %+v", err, cleared)

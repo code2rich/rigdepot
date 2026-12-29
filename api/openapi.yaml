@@ -1997,7 +1997,10 @@ paths:
     patch:
       operationId: updateSource
       summary: Change a resource repository
-      description: The credential is write-only; `clear_credential` removes it. Only from the browser.
+      description: >-
+        The credential is write-only; `clear_credential` removes it. It is not taken along to
+        another host: when `url` changes to one, the request must bring a `credential` for it or
+        clear the stored one. Only from the browser.
       tags: [sources]
       security: [{ session: [] }]
       parameters:

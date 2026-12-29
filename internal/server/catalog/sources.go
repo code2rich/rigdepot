@@ -232,6 +232,19 @@ func (s *Service) validSource(name, rawURL, branch, dir string, credential bool)
 	return nil
 }
 
+// urlHost is the host and port of an https address, for comparing.
+func urlHost(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return raw
+	}
+	port := u.Port()
+	if port == "" {
+		port = "443"
+	}
+	return strings.ToLower(u.Hostname()) + ":" + port
+}
+
 func hasPassword(raw string) bool {
 	u, err := url.Parse(raw)
 	if err != nil || u.User == nil {
@@ -291,7 +304,8 @@ func (s *Service) CreateSource(ctx context.Context, a access.Actor, in SourceInp
 }
 
 // UpdateSource changes a resource repository. ifMatch is the source's ETag the change is based
-// on. A change of where the content comes from asks for a pull.
+// on. A change of where the content comes from asks for a pull. A stored credential is not taken
+// along to another host: the change has to bring one for it, or clear the old one.
 func (s *Service) UpdateSource(ctx context.Context, a access.Actor, id string, ifMatch *string, ch SourceChange) (Source, error) {
 	var out Source
 	err := s.write(ctx, a, func(o *op) error {
@@ -333,6 +347,10 @@ func (s *Service) UpdateSource(ctx context.Context, a access.Actor, id string, i
 		keeps := cur.HasCredential && !ch.ClearCredential && !credential
 		if err := s.validSource(next.Name, next.URL, next.Branch, next.Dir, credential || keeps); err != nil {
 			return err
+		}
+		if keeps && urlHost(next.URL) != urlHost(cur.URL) {
+			return invalid(FieldError{Field: "credential", Code: "required",
+				Detail: "the address is on another host: give a token for it, or clear the stored one"})
 		}
 
 		change := map[string]any{}
