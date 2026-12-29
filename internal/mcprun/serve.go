@@ -99,6 +99,11 @@ func serve(ctx context.Context, servers []Server, tools []LocalTool, name string
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	err := readLines(o.Stdin, func(line []byte) { p.handle(ctx, line) })
+	if len(tools) == 0 {
+		// A server that does not answer must not keep this program running once the tool is
+		// gone. Local tools are not cut short: they end by themselves, and may be writing.
+		defer time.AfterFunc(closeGrace, cancel).Stop()
+	}
 	p.wg.Wait()
 	p.start.Do(func() { close(p.ready) }) // nothing was started
 	<-p.ready
