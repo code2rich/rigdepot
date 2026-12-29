@@ -193,7 +193,7 @@ journalctl -u rigdepot-server | grep setup_code
 然后和 Compose 一样：反向代理、[部署向导](#首次启动和部署向导)、备份主密钥。运维命令以服务用户、用同一份配置运行：
 
 ```sh
-sudo -u rigdepot sh -c 'set -a; . /etc/rigdepot/server.env; exec rgd-server doctor'
+sudo sh -c 'set -a; . /etc/rigdepot/server.env; exec runuser -u rigdepot -- rgd-server doctor'
 ```
 
 升级安装包会重启正在运行的服务端。卸载会停掉服务端，数据目录、配置和用户都留着。
@@ -435,7 +435,7 @@ rgd-server restore --check /srv/backups/rigdepot-20261125T030000Z.db
 
 ## 运维命令
 
-每条命令读的配置和 `serve` 一样（环境变量、文件、参数），所以要以服务用户、带着服务的环境变量运行：`docker compose exec rigdepot rgd-server <命令>`，安装包则是 `sudo -u rigdepot sh -c 'set -a; . /etc/rigdepot/server.env; exec rgd-server <命令>'`。`rgd-server <命令> -h` 列出一条命令的参数。
+每条命令读的配置和 `serve` 一样（环境变量、文件、参数），所以要以服务用户、带着服务的环境变量运行：`docker compose exec rigdepot rgd-server <命令>`，安装包则是 `sudo sh -c 'set -a; . /etc/rigdepot/server.env; exec runuser -u rigdepot -- rgd-server <命令>'`。`rgd-server <命令> -h` 列出一条命令的参数。
 
 | 命令 | 做什么 |
 | --- | --- |

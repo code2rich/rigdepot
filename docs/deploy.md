@@ -193,7 +193,7 @@ journalctl -u rigdepot-server | grep setup_code
 Then the reverse proxy, the [setup wizard](#first-start-and-the-setup-wizard) and the master key backup, as for Compose. Operations commands run as the service user, with the same configuration:
 
 ```sh
-sudo -u rigdepot sh -c 'set -a; . /etc/rigdepot/server.env; exec rgd-server doctor'
+sudo sh -c 'set -a; . /etc/rigdepot/server.env; exec runuser -u rigdepot -- rgd-server doctor'
 ```
 
 An upgrade of the package restarts a running server. Removing it stops the server and leaves the data directory, the configuration and the user in place.
@@ -435,7 +435,7 @@ Changes made between the upgrade and going back are lost.
 
 ## Operations commands
 
-Every command reads the same configuration as `serve` (environment, file, flags), so run it as the service user with the service's environment: `docker compose exec rigdepot rgd-server <command>`, or for the package `sudo -u rigdepot sh -c 'set -a; . /etc/rigdepot/server.env; exec rgd-server <command>'`. `rgd-server <command> -h` lists a command's flags.
+Every command reads the same configuration as `serve` (environment, file, flags), so run it as the service user with the service's environment: `docker compose exec rigdepot rgd-server <command>`, or for the package `sudo sh -c 'set -a; . /etc/rigdepot/server.env; exec runuser -u rigdepot -- rgd-server <command>'`. `rgd-server <command> -h` lists a command's flags.
 
 | Command | What it does |
 | --- | --- |
