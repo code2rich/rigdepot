@@ -1,6 +1,6 @@
 module github.com/code2rich/rigdepot
 
-go 1.26.0
+go 1.26.12
 
 tool github.com/goreleaser/goreleaser/v2
 

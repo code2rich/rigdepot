@@ -17,12 +17,17 @@ One section per version, newest first. The text under a version's heading is tha
 
 - **`PUT /api/v1/resources/{code}/draft` and `PUT /api/v1/resources/{code}/draft/bundle` now reject stale `If-Match` headers when no draft exists.** Previously, `If-Match` was ignored if the resource had no pending draft (e.g., after publish or on initial creation); both endpoints now return `412 Precondition Failed` so clients do not overwrite a newly published state with a stale draft ETag.
 - **An MCP server that sends a personal secret in a header to a plain `http://` address on another computer is now a must-fix finding.** The secret would cross the network unencrypted. Use `https://`; `localhost` and loopback addresses may still use `http`.
+- **Redirects of an MCP server to another host, or from `https` to `http`, are no longer followed** by `rgd mcp run`, `serve` and `call`. If a server moved, put its new address into `server.url`. Redirects on the same host still work.
 
 ### Fixes
 
 - After `rgd sync --repo <address>`, `rgd status` said that no resource repository was configured, and the commands it suggested failed. It now compares with the repository of the last sync, and the commands carry `--repo`, `--branch`, `--dir` and `--product`.
 - Bundles packed on a Mac (`tar`, or Compress in Finder) were refused on upload because of the metadata macOS adds (`._*`, `__MACOSX/`, `.DS_Store`). The server now leaves it out.
 - On Windows, directories were shown with mixed separators (`%USERPROFILE%\.rigdepot\backup/`) by `sync`, `status` and `uninstall`; they now end with a backslash. The message for a Git program that cannot be found no longer doubles the backslashes of its path.
+- Security: when an MCP server answered with a redirect, `rgd` repeated the personal secrets in the request headers at the new address, even on another host or over plain `http`.
+- Security: built with Go 1.26.12, and with go-jose 4.1.6 and golang.org/x/net 0.64.0, which fix known vulnerabilities in the versions used before.
+- `rgd mcp run` and `rgd mcp serve` kept running after the AI tool had closed its input when an MCP server did not answer. They now wait 5 seconds for outstanding answers. One HTTP server that accepted the connection and never answered also held up all the others behind `rgd mcp serve`; it is now given up after 30 seconds.
+- The deployment guide's command for running `rgd-server` commands in a package installation failed with "Permission denied" on `/etc/rigdepot/server.env`.
 
 ## 0.2.0 (2026-12-03)
 

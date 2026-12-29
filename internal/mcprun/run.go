@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/code2rich/rigdepot/ext/resource"
 	"github.com/code2rich/rigdepot/internal/brand"
@@ -56,7 +57,8 @@ type Options struct {
 	Stderr io.Writer
 	// Version is this program's version, for the MCP handshake.
 	Version string
-	// HTTP is the client for HTTP servers; nil is http.DefaultClient.
+	// HTTP is the client for HTTP servers; nil is http.DefaultClient. Redirects follow
+	// sameServer whatever it says.
 	HTTP *http.Client
 }
 
@@ -68,10 +70,29 @@ func (o *Options) explain(err error) string {
 }
 
 func (o *Options) http() *http.Client {
+	c := *http.DefaultClient
 	if o.HTTP != nil {
-		return o.HTTP
+		c = *o.HTTP
 	}
-	return http.DefaultClient
+	c.CheckRedirect = sameServer
+	return &c
+}
+
+// sameServer is the redirect rule for MCP servers: a redirect is followed on the same scheme and
+// host only, or from http to https on the same host name. The request headers can carry personal
+// secrets, and Go repeats them after a redirect: all but a few names even to another host, and
+// all of them from https to plain http on the same host.
+func sameServer(req *http.Request, via []*http.Request) error {
+	from, to := via[len(via)-1].URL, req.URL
+	upgrade := from.Scheme == "http" && to.Scheme == "https" && strings.EqualFold(from.Hostname(), to.Hostname())
+	if !upgrade && (from.Scheme != to.Scheme || !strings.EqualFold(from.Host, to.Host)) {
+		return fmt.Errorf("the MCP server redirects to another address (%s://%s), which is not followed: "+
+			"the request can carry personal secrets", to.Scheme, to.Host)
+	}
+	if len(via) >= 10 {
+		return errors.New("the MCP server redirects more than 10 times")
+	}
+	return nil
 }
 
 // secretsFor returns the secrets server s needs.
@@ -144,7 +165,9 @@ func Run(ctx context.Context, s Server, o Options) error {
 		}
 		return err
 	}
-	c, err := connect(ctx, s, secrets, o.Stderr, o.http())
+	sctx, cancel := context.WithTimeout(ctx, StartTimeout)
+	defer cancel()
+	c, err := connect(sctx, s, secrets, o.Stderr, o.http())
 	if err != nil {
 		text := o.explain(err)
 		fmt.Fprintln(o.Stderr, text)
@@ -153,8 +176,16 @@ func Run(ctx context.Context, s Server, o Options) error {
 	return bridge(ctx, c, o)
 }
 
-// bridge copies messages from the tool to the server and back until either side ends.
+// closeGrace is how long the answers still outstanding are waited for once the AI tool has closed
+// its input. After it they are given up, so that a server that never answers does not leave this
+// program running behind a tool that is gone. A variable so that the tests need not wait.
+var closeGrace = 5 * time.Second
+
+// bridge copies messages from the tool to the server and back until the tool closes its input,
+// or ctx ends.
 func bridge(ctx context.Context, c conn, o Options) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
 	out := &lineWriter{w: o.Stdout}
 	done := make(chan struct{})
 	go func() {
@@ -165,7 +196,26 @@ func bridge(ctx context.Context, c conn, o Options) error {
 			}
 		}
 	}()
-	err := readLines(o.Stdin, func(line []byte) {
+
+	// The input is read on its own, so that its end is seen while a message is being sent.
+	lines, ended := make(chan []byte, 64), make(chan struct{})
+	var readErr error
+	go func() {
+		readErr = readLines(o.Stdin, func(line []byte) {
+			select {
+			case lines <- line:
+			case <-ctx.Done():
+			}
+		})
+		close(ended)
+		select {
+		case <-time.After(closeGrace):
+			cancel()
+		case <-ctx.Done():
+		}
+	}()
+
+	send := func(line []byte) {
 		if !json.Valid(line) {
 			out.write(errorResponse(nil, codeParseError, "not JSON"))
 			return
@@ -176,10 +226,31 @@ func bridge(ctx context.Context, c conn, o Options) error {
 				out.write(errorResponse(m.ID, codeServer, "the MCP server cannot be reached: "+err.Error()))
 			}
 		}
-	})
+	}
+	for open := true; open; {
+		select {
+		case line := <-lines:
+			send(line)
+		case <-ended:
+			for len(lines) > 0 && ctx.Err() == nil {
+				send(<-lines)
+			}
+			open = false
+		case <-ctx.Done():
+			open = false
+		}
+	}
+	if d, ok := c.(interface{ drain(context.Context) }); ok {
+		d.drain(ctx)
+	}
 	c.close()
 	<-done
-	return err
+	select {
+	case <-ended:
+		return readErr
+	default:
+		return ctx.Err()
+	}
 }
 
 // serveStandIn answers the tool in place of a server that cannot be reached: the handshake

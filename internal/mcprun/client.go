@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/code2rich/rigdepot/internal/brand"
 )
@@ -109,7 +110,9 @@ func (cl *client) call(ctx context.Context, method string, params any) (json.Raw
 		cl.mu.Unlock()
 		cancel, _ := json.Marshal(map[string]any{"requestId": id, "reason": "cancelled"})
 		note, _ := json.Marshal(message{JSONRPC: "2.0", Method: "notifications/cancelled", Params: cancel})
-		_ = cl.c.send(context.Background(), note)
+		nctx, done := context.WithTimeout(context.Background(), 2*time.Second)
+		defer done()
+		_ = cl.c.send(nctx, note)
 		return nil, ctx.Err()
 	}
 }

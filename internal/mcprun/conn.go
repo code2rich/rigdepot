@@ -129,6 +129,8 @@ type httpConn struct {
 	headers map[string]string
 	client  *http.Client
 	ch      chan []byte
+	life    context.Context // ends when the connection is closed
+	end     context.CancelFunc
 
 	gate      sync.Mutex // held while a message is being started
 	mu        sync.Mutex
@@ -141,7 +143,8 @@ type httpConn struct {
 }
 
 func newHTTPConn(u string, headers map[string]string, client *http.Client) *httpConn {
-	return &httpConn{url: u, headers: headers, client: client, ch: make(chan []byte, 16)}
+	life, end := context.WithCancel(context.Background())
+	return &httpConn{url: u, headers: headers, client: client, ch: make(chan []byte, 16), life: life, end: end}
 }
 
 func (c *httpConn) recv() <-chan []byte { return c.ch }
@@ -165,7 +168,10 @@ func (c *httpConn) deliver(msg []byte) {
 			c.mu.Unlock()
 		}
 	}
-	c.ch <- msg
+	select {
+	case c.ch <- msg:
+	case <-c.life.Done():
+	}
 }
 
 func (c *httpConn) initIDValue() string {
@@ -177,13 +183,28 @@ func (c *httpConn) initIDValue() string {
 // send posts one message. The handshake, notifications and answers to the server are sent one
 // after the other and each is done before the next message goes out, so that the server sees
 // them in order and every later request carries the session; requests after the handshake run
-// side by side, as a tool call can take long.
+// side by side, as a tool call can take long. What is sent one after the other ends with ctx, as
+// the caller waits for it, and all but the handshake after noteTimeout, as it holds up the rest.
+// A request sent side by side ends only with the connection: giving one up is a message of its
+// own (notifications/cancelled).
 func (c *httpConn) send(ctx context.Context, msg []byte) error {
 	var m message
 	if err := json.Unmarshal(msg, &m); err != nil {
 		return err
 	}
-	req, err := http.NewRequestWithContext(context.WithoutCancel(ctx), http.MethodPost, c.url, bytes.NewReader(msg))
+	inOrder := m.Method == "initialize" || !m.isRequest()
+	rctx := c.life
+	if inOrder {
+		var cancel context.CancelFunc
+		if m.Method == "initialize" {
+			rctx, cancel = context.WithCancel(ctx)
+		} else {
+			rctx, cancel = context.WithTimeout(ctx, noteTimeout)
+		}
+		defer cancel()
+		defer context.AfterFunc(c.life, cancel)()
+	}
+	req, err := http.NewRequestWithContext(rctx, http.MethodPost, c.url, bytes.NewReader(msg))
 	if err != nil {
 		return err
 	}
@@ -192,7 +213,7 @@ func (c *httpConn) send(ctx context.Context, msg []byte) error {
 	c.gate.Lock()
 	c.setHeaders(req)
 	c.inflight.Add(1)
-	if m.Method == "initialize" || !m.isRequest() {
+	if inOrder {
 		defer c.gate.Unlock()
 		if m.Method == "initialize" {
 			c.mu.Lock()
@@ -210,6 +231,9 @@ func (c *httpConn) send(ctx context.Context, msg []byte) error {
 	}()
 	return nil
 }
+
+// noteTimeout bounds how long a notification or an answer to the server may take to be accepted.
+const noteTimeout = 10 * time.Second
 
 func (c *httpConn) setHeaders(req *http.Request) {
 	for k, v := range c.headers {
@@ -284,8 +308,23 @@ func (c *httpConn) exchange(req *http.Request, m message) {
 	}
 }
 
+// drain waits until every request sent has been answered, or ctx ends.
+func (c *httpConn) drain(ctx context.Context) {
+	idle := make(chan struct{})
+	go func() {
+		c.inflight.Wait()
+		close(idle)
+	}()
+	select {
+	case <-idle:
+	case <-ctx.Done():
+	}
+}
+
+// close gives up the requests not answered yet (drain waits for them) and ends the session.
 func (c *httpConn) close() error {
 	c.closeOnce.Do(func() {
+		c.end()
 		c.inflight.Wait()
 		c.mu.Lock()
 		session := c.session
@@ -353,8 +392,11 @@ type sseConn struct {
 	done     chan struct{}
 }
 
+// newSSEConn connects within ctx; the stream then lives until close, whatever happens to ctx.
 func newSSEConn(ctx context.Context, u string, headers map[string]string, client *http.Client) (*sseConn, error) {
 	sctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	connected := context.AfterFunc(ctx, cancel)
+	defer connected()
 	req, err := http.NewRequestWithContext(sctx, http.MethodGet, u, nil)
 	if err != nil {
 		cancel()
@@ -387,7 +429,10 @@ func newSSEConn(ctx context.Context, u string, headers map[string]string, client
 				default:
 				}
 			case "", "message":
-				c.ch <- []byte(data)
+				select {
+				case c.ch <- []byte(data):
+				case <-sctx.Done():
+				}
 			}
 		})
 	}()
@@ -407,6 +452,9 @@ func newSSEConn(ctx context.Context, u string, headers map[string]string, client
 		}
 		c.endpoint = abs.String()
 	case <-c.done:
+		if err := ctx.Err(); err != nil {
+			return nil, fmt.Errorf("the MCP server did not name its endpoint: %w", err)
+		}
 		return nil, errors.New("the MCP server closed the stream before naming its endpoint")
 	case <-time.After(30 * time.Second):
 		c.close()
